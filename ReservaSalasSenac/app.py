@@ -61,7 +61,8 @@ def conectar_banco():
 
 @app.route("/")
 def inicio():
-    return "<h1>Bem-Vindo ao Sistema de Reserva de Sala do Senac</h1>"
+    #return "<h1>Bem-Vindo ao Sistema de Reserva de Sala do Senac</h1>"
+    return redirect(url_for("login"))
 
 @app.route("/administracao")
 @perfil_obrigatorio(SUPERUSUARIO, ADMINISTRATIVO)
