@@ -54,21 +54,21 @@
                             </td>
 
                             <td>
-                                <a href="{{ url_for('editar_usuario', id_usuario=usuario.id_usuario )}}" class="btn btn-warning btn-sm">
+                                <a href="{{ url_for("editar_usuario", id_usuario=usuario.id_usuario )}}" class="btn btn-warning btn-sm">
                                     Editar
                                 </a>
                                 
-                                <a href="{{ url_for('redefinir_senha', id_usuario=usuario.id_usuario )}}" class="btn btn-secondary btn-sm">
+                                <a href="{{ url_for("redefinir_senha", id_usuario=usuario.id_usuario )}}" class="btn btn-secondary btn-sm">
                                     Senha
                                 </a>
 
                                 {% if usuario.id_usuario != session["id_usuario"] %}
                                 <form method="POST"
-                                        class="d-inline"
+                                        class="d-inline form-confirmacao"
                                         action="{{ url_for(
                                             'alterar_status_usuario', id_usuario=usuario.id_usuario
                                         )}}"
-                                        onsubmit="return confirm('Deseja alterar o status do usuario?')">
+                                        data-mensagem="Deseja alterar o status do usuario?">
                                     {% if csrf_token is defined %}
                                     <input type="hidden"
                                             name="csrf_token"

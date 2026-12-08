@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block conteudo %}
+
+<div class="container mt-4">
+
+    <div class="d-flex justify-content-between
+                align-items-center mb-4">
+
+        <div>
+
+            <h2>Gerenciamento de Salas</h2>
+
+            <p class="text-muted">
+                Gerencie os ambientes da unidade.
+            </p>
+
+        </div>
+
+        <a href="{{ url_for('cadastrar_sala') }}" class="btn btn-primary">
+
+            + Nova Sala
+
+        </a>
+
+    </div>
+
+    <div class="card shadow-sm">
+
+        <div class="card-body">
+
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle">
+
+                    <thead class="table-primary">
+
+                        <tr>
+                            <th>ID</th>
+                            <th>Nome</th>
+                            <th>Capacidade</th>
+                            <th>Tipo</th>
+                            <th>Descrição</th>
+                            <th>Status</th>
+                            <th>Ações</th>
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for sala in salas %}
+
+                        <tr>
+
+                            <td>{{ sala.id_sala }}</td>
+
+                            <td>{{ sala.nome }}</td>
+
+                            <td>{{ sala.capacidade }}</td>
+
+                            <td>{{ sala.tipo }}</td>
+
+                            <td>{{ sala.descricao or '-' }}</td>
+
+                            <td>
+
+                                {% if sala.ativa == 1 %}
+
+                                <span class="badge bg-success">
+                                    Ativa
+                                </span>
+
+                                {% else %}
+
+                                <span class="badge bg-danger">
+                                    Inativa
+                                </span>
+
+                                {% endif %}
+
+                            </td>
+
+                            <td>
+
+                                <a href="{{ url_for('editar_sala', id_sala=sala.id_sala) }}"
+                                    class="btn btn-warning btn-sm"> Editar </a>
+
+
+                                <form method="POST" action="{{ url_for('alterar_status_sala',
+              id_sala=sala.id_sala) }}" class="d-inline form-confirmacao" data-mensagem="Deseja alterar o status da sala?">
+
+                                    {% if csrf_token is defined %}
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    {% endif %}
+
+                                    {% if sala.ativa == 1 %}
+
+                                    <button type="submit" class="btn btn-danger btn-sm">
+
+                                        Desativar
+
+                                    </button>
+
+                                    {% else %}
+
+                                    <button type="submit" class="btn btn-success btn-sm">
+
+                                        Ativar
+
+                                    </button>
+
+                                    {% endif %}
+
+                                </form>
+
+                            </td>
+
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+
+                            <td colspan="7" class="text-center">
+                                Nenhuma sala cadastrada.
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

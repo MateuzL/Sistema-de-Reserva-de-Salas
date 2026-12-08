@@ -2,43 +2,252 @@
 
 {% block conteudo %}
 
-<h2 class="mb-3"> Painel de Controle</h2>
+<!-- BANNER DE BOAS-VINDAS -->
 
-<p>
-    Bem-vindo, {{ session.get('nome', 'Usuario') }}
-</p>
+<div class="dashboard-banner">
 
-<div class="row g-3">
-    <div class="col-md-6">
-        <div class="card shadow-sm">
-            <div class="card-body">
-                <h5 class="card-title">
-                    Nova Reserva
-                </h5>
-                <p class="card-text">
-                    Agende uma sala para suas atividades.
-                </p>
-                <a href="{{ url_for('reservar')}}" class="btn btn-primary">
-                    Fazer Reserva
-                </a>
-            </div>
-        </div>
-    </div>
+    <small>SENAC RESERVA</small>
 
+    <h1 class="mt-2">
 
-<div class="col-md-6">
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <h5 class="card-title">
-                Minhas Reservas
-            </h5>
-            <p class="card-text">
-                Consulte os seus agendamentos.
-            </p>
-            <a href="{{ url_for('minhas_reservas') }}" class="btn btn-success">
-                Visualizar Reservas
-            </a>
-        </div>
-    </div>
+        Bem-vindo, {{ session.get('nome', 'Usuário') }}!
+
+    </h1>
+
+    <p>
+
+        Organize seus ambientes e agendamentos
+        em um só lugar.
+
+    </p>
+
+    <a href="{{ url_for('reservar') }}"
+       class="btn btn-laranja">
+
+        <i class="bi bi-plus-circle me-2"></i>
+
+        Nova Reserva
+
+    </a>
+
 </div>
+
+<h4 class="mb-4">Acesso rápido</h4>
+
+<div class="row g-4">
+
+    <!-- CONSULTAR SALAS -->
+
+    <div class="col-md-6 col-xl-4">
+
+        <div class="card dashboard-card">
+
+            <div class="card-body">
+
+                <div class="dashboard-icon">
+                    <i class="bi bi-door-open"></i>
+                </div>
+
+                <h5>Consultar Salas</h5>
+
+                <p class="text-muted">
+
+                    Conheça os ambientes da unidade.
+
+                </p>
+
+                <a href="{{ url_for('listar_salas') }}"
+                   class="btn btn-outline-primary">
+
+                    Acessar
+                    <i class="bi bi-arrow-right"></i>
+
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- NOVA RESERVA -->
+
+    <div class="col-md-6 col-xl-4">
+
+        <div class="card dashboard-card">
+
+            <div class="card-body">
+
+                <div class="dashboard-icon">
+                    <i class="bi bi-calendar-plus"></i>
+                </div>
+
+                <h5>Nova Reserva</h5>
+
+                <p class="text-muted">
+
+                    Agende uma sala para suas atividades.
+
+                </p>
+
+                <a href="{{ url_for('reservar') }}"
+                   class="btn btn-outline-primary">
+
+                    Reservar
+                    <i class="bi bi-arrow-right"></i>
+
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- MINHAS RESERVAS -->
+
+    <div class="col-md-6 col-xl-4">
+
+        <div class="card dashboard-card">
+
+            <div class="card-body">
+
+                <div class="dashboard-icon">
+                    <i class="bi bi-calendar-check"></i>
+                </div>
+
+                <h5>Minhas Reservas</h5>
+
+                <p class="text-muted">
+
+                    Acompanhe seus agendamentos.
+
+                </p>
+
+                <a href="{{ url_for('minhas_reservas') }}"
+                   class="btn btn-outline-primary">
+
+                    Visualizar
+                    <i class="bi bi-arrow-right"></i>
+
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    {% if session.get('id_perfil') in [1, 2] %}
+
+    <!-- TODAS AS RESERVAS -->
+
+    <div class="col-md-6 col-xl-4">
+
+        <div class="card dashboard-card">
+
+            <div class="card-body">
+
+                <div class="dashboard-icon">
+                    <i class="bi bi-calendar-week"></i>
+                </div>
+
+                <h5>Todas as Reservas</h5>
+
+                <p class="text-muted">
+
+                    Consulte os agendamentos da unidade.
+
+                </p>
+
+                <a href="{{ url_for('todas_reservas') }}"
+                   class="btn btn-outline-primary">
+
+                    Consultar
+                    <i class="bi bi-arrow-right"></i>
+
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    {% endif %}
+
+    {% if session.get('id_perfil') == 1 %}
+
+    <!-- GERENCIAR SALAS -->
+
+    <div class="col-md-6 col-xl-4">
+
+        <div class="card dashboard-card">
+
+            <div class="card-body">
+
+                <div class="dashboard-icon">
+                    <i class="bi bi-building"></i>
+                </div>
+
+                <h5>Gerenciar Salas</h5>
+
+                <p class="text-muted">
+
+                    Cadastre e atualize os ambientes.
+
+                </p>
+
+                <a href="{{ url_for('gerenciar_salas') }}"
+                   class="btn btn-outline-primary">
+
+                    Gerenciar
+                    <i class="bi bi-arrow-right"></i>
+
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- GERENCIAR USUÁRIOS -->
+
+    <div class="col-md-6 col-xl-4">
+
+        <div class="card dashboard-card">
+
+            <div class="card-body">
+
+                <div class="dashboard-icon">
+                    <i class="bi bi-people"></i>
+                </div>
+
+                <h5>Gerenciar Usuários</h5>
+
+                <p class="text-muted">
+
+                    Controle os acessos ao sistema.
+
+                </p>
+
+                <a href="{{ url_for('listar_usuarios') }}"
+                   class="btn btn-outline-primary">
+
+                    Gerenciar
+                    <i class="bi bi-arrow-right"></i>
+
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    {% endif %}
+
+</div>
+
 {% endblock %}

@@ -56,12 +56,13 @@ def conectar_banco():
         user=os.getenv("DB_USER"),
         password=os.getenv("DB_PASSWORD"),
         database=os.getenv("DB_NAME"),
-        port=int(os.getenv("DB_PORT", 3306))
+        port=int(os.getenv("DB_PORT", 3307))
     )
 
 @app.route("/")
 def inicio():
-    #return "<h1>Bem-Vindo ao Sistema de Reserva de Sala do Senac</h1>"
+    if session.get("id_usuario"):
+        return redirect(url_for("dashboard"))
     return redirect(url_for("login"))
 
 @app.route("/administracao")
@@ -999,6 +1000,482 @@ def verificar_usuario_ativo():
 
         cursor.close()
         conexao.close()
+
+
+# ==========================================
+# CRUD DE SALAS - LISTAGEM ADMINISTRATIVA
+# ==========================================
+
+@app.route("/salas/gerenciar")
+@perfil_obrigatorio(SUPERUSUARIO)
+def gerenciar_salas():
+
+    conexao = None
+    cursor = None
+
+    try:
+
+        conexao = conectar_banco()
+
+        cursor = conexao.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                id_sala,
+                nome,
+                capacidade,
+                tipo,
+                descricao,
+                ativa
+            FROM sala
+            ORDER BY nome
+        """)
+
+        salas = cursor.fetchall()
+
+        return render_template(
+            "gerenciar_salas.html",
+            salas=salas
+        )
+
+    except Error:
+
+        app.logger.exception("Erro ao consultar salas")
+
+        flash(
+            "Não foi possível consultar as salas.",
+            "danger"
+        )
+
+        return redirect(url_for("dashboard"))
+
+    finally:
+
+        if cursor is not None:
+            cursor.close()
+
+        if conexao is not None:
+            conexao.close()
+
+
+# ==========================================
+# CADASTRAR SALA
+# ==========================================
+
+@app.route("/salas/cadastrar", methods=["GET", "POST"])
+@perfil_obrigatorio(SUPERUSUARIO)
+def cadastrar_sala():
+
+    # Exibe o formulário
+    if request.method == "GET":
+
+        return render_template("cadastrar_sala.html")
+
+    # Recebe os dados
+    nome = request.form.get("nome", "").strip()
+
+    capacidade = request.form.get(
+        "capacidade", type=int
+    )
+
+    tipo = request.form.get("tipo", "").strip()
+
+    descricao = request.form.get(
+        "descricao", ""
+    ).strip()
+
+    # Valida os campos obrigatórios
+    if not nome or not tipo or capacidade is None:
+
+        flash("Preencha todos os campos.", "warning")
+
+        return redirect(request.url)
+
+    if capacidade <= 0:
+
+        flash("Capacidade inválida.", "warning")
+
+        return redirect(request.url)
+
+    # Valida os limites do banco
+    if len(nome) > 50 or len(tipo) > 30 or len(descricao) > 200:
+
+        flash("Limite de caracteres excedido.", "warning")
+
+        return redirect(request.url)
+
+    conexao = None
+    cursor = None
+
+    try:
+
+        conexao = conectar_banco()
+
+        cursor = conexao.cursor()
+
+        cursor.execute("""
+            INSERT INTO sala
+            (
+                nome,
+                capacidade,
+                tipo,
+                descricao,
+                ativa
+            )
+            VALUES (%s, %s, %s, %s, 1)
+        """, (
+            nome,
+            capacidade,
+            tipo,
+            descricao
+        ))
+
+        conexao.commit()
+
+        flash(
+            "Sala cadastrada com sucesso!",
+            "success"
+        )
+
+        return redirect(url_for("gerenciar_salas"))
+
+    except IntegrityError as erro:
+
+        if conexao is not None:
+            conexao.rollback()
+
+        if erro.errno == 1062:
+
+            flash(
+                "Já existe uma sala com esse nome.",
+                "warning"
+            )
+
+        else:
+
+            app.logger.exception("Erro de integridade")
+
+            flash("Dados inválidos.", "danger")
+
+        return redirect(request.url)
+
+    except Error:
+
+        if conexao is not None:
+            conexao.rollback()
+
+        app.logger.exception("Erro ao cadastrar sala")
+
+        flash(
+            "Não foi possível cadastrar a sala.",
+            "danger"
+        )
+
+        return redirect(request.url)
+
+    finally:
+
+        if cursor is not None:
+            cursor.close()
+
+        if conexao is not None:
+            conexao.close()
+
+
+# ==========================================
+# EDITAR SALA
+# ==========================================
+
+@app.route("/salas/<int:id_sala>/editar",
+           methods=["GET", "POST"])
+@perfil_obrigatorio(SUPERUSUARIO)
+def editar_sala(id_sala):
+
+    conexao = None
+    cursor = None
+
+    try:
+
+        conexao = conectar_banco()
+
+        cursor = conexao.cursor(dictionary=True)
+
+        # Busca a sala
+        cursor.execute("""
+            SELECT *
+            FROM sala
+            WHERE id_sala = %s
+        """, (id_sala,))
+
+        sala = cursor.fetchone()
+
+        if sala is None:
+
+            flash("Sala não encontrada.", "danger")
+
+            return redirect(url_for("gerenciar_salas"))
+
+        # Exibe o formulário
+        if request.method == "GET":
+
+            return render_template(
+                "editar_sala.html",
+                sala=sala
+            )
+
+        # Recebe os dados alterados
+        nome = request.form.get("nome", "").strip()
+
+        capacidade = request.form.get(
+            "capacidade", type=int
+        )
+
+        tipo = request.form.get("tipo", "").strip()
+
+        descricao = request.form.get(
+            "descricao", ""
+        ).strip()
+
+        # Validação
+        if not nome or not tipo or capacidade is None:
+
+            flash("Preencha todos os campos.", "warning")
+
+            return redirect(request.url)
+
+        if capacidade <= 0:
+
+            flash("Capacidade inválida.", "warning")
+
+            return redirect(request.url)
+
+        if len(nome) > 50 or len(tipo) > 30 or len(descricao) > 200:
+
+            flash("Limite de caracteres excedido.", "warning")
+
+            return redirect(request.url)
+
+        # Atualiza a sala
+        cursor.execute("""
+            UPDATE sala
+            SET nome = %s,
+                capacidade = %s,
+                tipo = %s,
+                descricao = %s
+            WHERE id_sala = %s
+        """, (
+            nome,
+            capacidade,
+            tipo,
+            descricao,
+            id_sala
+        ))
+
+        conexao.commit()
+
+        flash(
+            "Sala atualizada com sucesso!",
+            "success"
+        )
+
+        return redirect(url_for("gerenciar_salas"))
+
+    except IntegrityError as erro:
+
+        if conexao is not None:
+            conexao.rollback()
+
+        if erro.errno == 1062:
+
+            flash(
+                "Já existe uma sala com esse nome.",
+                "warning"
+            )
+
+        else:
+
+            app.logger.exception("Erro de integridade")
+
+            flash("Dados inválidos.", "danger")
+
+        return redirect(request.url)
+
+    except Error:
+
+        if conexao is not None:
+            conexao.rollback()
+
+        app.logger.exception("Erro ao editar sala")
+
+        flash("Não foi possível editar a sala.", "danger")
+
+        return redirect(url_for("gerenciar_salas"))
+
+    finally:
+
+        if cursor is not None:
+            cursor.close()
+
+        if conexao is not None:
+            conexao.close()
+
+
+# ==========================================
+# ATIVAR OU DESATIVAR SALA
+# ==========================================
+
+@app.route("/salas/<int:id_sala>/status",
+           methods=["POST"])
+@perfil_obrigatorio(SUPERUSUARIO)
+def alterar_status_sala(id_sala):
+
+    conexao = None
+    cursor = None
+
+    try:
+
+        conexao = conectar_banco()
+
+        conexao.start_transaction()
+
+        cursor = conexao.cursor(dictionary=True)
+
+        # Bloqueia o registro durante a operação
+        cursor.execute("""
+            SELECT id_sala, ativa
+            FROM sala
+            WHERE id_sala = %s
+            FOR UPDATE
+        """, (id_sala,))
+
+        sala = cursor.fetchone()
+
+        if sala is None:
+
+            conexao.rollback()
+
+            flash("Sala não encontrada.", "danger")
+
+            return redirect(url_for("gerenciar_salas"))
+
+        # Inverte o status
+        if sala["ativa"] == 1:
+
+            novo_status = 0
+
+        else:
+
+            novo_status = 1
+
+        # Verifica reservas antes de desativar
+        if novo_status == 0:
+
+            cursor.execute("""
+                SELECT COUNT(*) AS total
+                FROM reserva
+                WHERE id_sala = %s
+                AND status = 'Confirmada'
+                AND (
+                    data_reserva > CURDATE()
+                    OR (
+                        data_reserva = CURDATE()
+                        AND hora_fim > CURTIME()
+                    )
+                )
+            """, (id_sala,))
+
+            resultado = cursor.fetchone()
+
+            if resultado["total"] > 0:
+
+                conexao.rollback()
+
+                flash(
+                    "Esta sala possui reservas pendentes.",
+                    "warning"
+                )
+
+                return redirect(
+                    url_for("gerenciar_salas")
+                )
+
+        # Atualiza o status
+        cursor.execute("""
+            UPDATE sala
+            SET ativa = %s
+            WHERE id_sala = %s
+        """, (
+            novo_status,
+            id_sala
+        ))
+
+        conexao.commit()
+
+        if novo_status == 1:
+
+            flash("Sala ativada com sucesso!", "success")
+
+        else:
+
+            flash("Sala desativada com sucesso!", "success")
+
+        return redirect(url_for("gerenciar_salas"))
+
+    except Error:
+
+        if conexao is not None:
+            conexao.rollback()
+
+        app.logger.exception("Erro ao alterar status")
+
+        flash(
+            "Não foi possível alterar o status.",
+            "danger"
+        )
+
+        return redirect(url_for("gerenciar_salas"))
+
+    finally:
+
+        if cursor is not None:
+            cursor.close()
+
+        if conexao is not None:
+            conexao.close()
+
+# ======================================
+# CENTRAL DE SUPORTE TÉCNICO
+# ======================================
+
+@app.route("/suporte")
+@login_obrigatorio
+def suporte():
+
+    equipe = [
+        {
+            "nome": "Nome do responsável 1",
+            "cargo": "Desenvolvimento de Sistemas",
+            "descricao": "Responsável pela manutenção e desenvolvimento do sistema.",
+            "foto": "suporte1.jpg",
+            "telefone": "(67) 9XXXX-XXXX",
+            "whatsapp": "",
+            "email": ""
+        },
+        {
+            "nome": "Nome do responsável 2",
+            "cargo": "Suporte Operacional",
+            "descricao": "Responsável pelo atendimento e orientação aos usuários.",
+            "foto": "suporte2.jpg",
+            "telefone": "(67) 9XXXX-XXXX",
+            "whatsapp": "",
+            "email": ""
+        }
+    ]
+
+    return render_template(
+        "suporte.html",
+        equipe=equipe
+    )
 
 
 if __name__ == "__main__":

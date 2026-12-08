@@ -14,63 +14,45 @@
                         <label class="form-label">
                             Sala
                         </label>
-                        <select
-                            name="id_sala"
-                            class="form-select"
-                            required>
-                            
+                        <select name="id_sala" class="form-select" required>
+
                             {% for sala in salas %}
 
-                            <option value="{{ sala.id_sala }}"
-                                    {% if sala.id_sala == reserva.id_sala %}
-                                    selected
-                                    {% endif %}>
-                                    {{ sala.nome }}
-                                </option>
-                                {% endfor %}
+                            <option value="{{ sala.id_sala }}" {% if sala.id_sala==reserva.id_sala %} selected {% endif
+                                %}>
+                                {{ sala.nome }}
+                            </option>
+                            {% endfor %}
                         </select>
                     </div>
                     <div class="mb-3">
                         <label for="data_reserva" class="form-label">
                             Data da Reserva
                         </label>
-                        <input type="date"
-                                id="data_reserva"
-                                name="data_reserva"
-                                class="form-control"
-                                value="{{ reserva.data_reserva }}"
-                                required>
+                        <input type="date" id="data_reserva" name="data_reserva" class="form-control"
+                            value="{{ reserva.data_reserva }}" required>
                     </div>
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label class="form-label">
                                 Hora de Inicio
                             </label>
-                            <input type="time"
-                                    name="hora_inicio"
-                                    class="form-control"
-                                    value="{{ reserva.hora_inicio }}"
-                                    required>
+                            <input type="time" name="hora_inicio" class="form-control" value="{{ reserva.hora_inicio }}"
+                                required>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label">
                                 Hora de Término
                             </label>
-                            <input type="time"
-                                    name="hora_fim"
-                                    class="form-control"
-                                    value="{{ reserva.hora_fim }}"
-                                    required>
+                            <input type="time" name="hora_fim" class="form-control" value="{{ reserva.hora_fim }}"
+                                required>
                         </div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">
                             Finalidade
                         </label>
-                        <textarea name="finalidade"
-                                    class="form-control"
-                                    rows="3"
-                                    required>
+                        <textarea name="finalidade" class="form-control" rows="3" required>
                                     {{ reserva.finalidade}}
                         </textarea>
                     </div>
@@ -78,8 +60,7 @@
                         <button type="submit" class="btn btn-success">
                             Salvar Alterações
                         </button>
-                        <a href="{{ url_for('minhas_reservas') }}"
-                            class="btn btn-secondary">
+                        <a href="{{ url_for('minhas_reservas') }}" class="btn btn-secondary">
                             Voltar
                         </a>
                     </div>
