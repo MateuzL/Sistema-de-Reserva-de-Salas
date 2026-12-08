@@ -1069,7 +1069,7 @@ def cadastrar_sala():
     # Exibe o formulário
     if request.method == "GET":
 
-        return render_template("cadastrar_sala.html")
+        return render_template("cadastrar_salas.html")
 
     # Recebe os dados
     nome = request.form.get("nome", "").strip()
