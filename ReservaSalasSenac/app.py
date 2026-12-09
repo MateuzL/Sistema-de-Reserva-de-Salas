@@ -1110,6 +1110,83 @@ def redefinir_senha(id_usuario):
         conexao.close()
 
 
+@app.route("/tarefas/lembretes-reserva", methods=["POST"])
+def enviar_lembretes_reserva():
+    """Endpoint para cron externo; exige token e a migração de notificações."""
+    token_configurado = os.getenv("REMINDER_CRON_SECRET", "")
+    token_recebido = request.headers.get("Authorization", "")
+    if not token_configurado or token_recebido != f"Bearer {token_configurado}":
+        return {"erro": "Não autorizado."}, 401
+
+    conexao = None
+    cursor = None
+    enviados = 0
+    falhas = 0
+    try:
+        conexao = conectar_banco()
+        cursor = conexao.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT r.id_reserva
+            FROM reserva r
+            WHERE r.status = 'Confirmada'
+              AND TIMESTAMP(r.data_reserva, r.hora_inicio) >= DATE_ADD(NOW(), INTERVAL 24 HOUR)
+              AND TIMESTAMP(r.data_reserva, r.hora_inicio) < DATE_ADD(NOW(), INTERVAL 24 HOUR 15 MINUTE)
+        """)
+        reservas = cursor.fetchall()
+
+        for item in reservas:
+            id_reserva = item["id_reserva"]
+            cursor.execute("""
+                INSERT INTO notificacao_email_reserva
+                    (id_reserva, tipo, status)
+                VALUES (%s, 'lembrete_24h', 'pendente')
+                ON DUPLICATE KEY UPDATE
+                    status = IF(status = 'erro', 'pendente', status)
+            """, (id_reserva,))
+            conexao.commit()
+
+            cursor.execute("""
+                SELECT status
+                FROM notificacao_email_reserva
+                WHERE id_reserva = %s AND tipo = 'lembrete_24h'
+            """, (id_reserva,))
+            registro = cursor.fetchone()
+            if not registro or registro["status"] == "enviado":
+                continue
+
+            sucesso = enviar_notificacao_reserva(
+                id_reserva, "Lembrete: reserva amanhã",
+                "Este é um lembrete de que você tem uma reserva confirmada em aproximadamente 24 horas."
+            )
+            if sucesso:
+                cursor.execute("""
+                    UPDATE notificacao_email_reserva
+                    SET status = 'enviado', enviado_em = NOW(), erro = NULL
+                    WHERE id_reserva = %s AND tipo = 'lembrete_24h'
+                """, (id_reserva,))
+                enviados += 1
+            else:
+                cursor.execute("""
+                    UPDATE notificacao_email_reserva
+                    SET status = 'erro', erro = 'Falha no envio SMTP'
+                    WHERE id_reserva = %s AND tipo = 'lembrete_24h'
+                """, (id_reserva,))
+                falhas += 1
+            conexao.commit()
+
+        return {"processadas": len(reservas), "enviados": enviados, "falhas": falhas}, 200
+    except Exception:
+        if conexao is not None:
+            conexao.rollback()
+        app.logger.exception("Erro ao processar lembretes de reserva")
+        return {"erro": "Falha ao processar lembretes. Verifique os logs."}, 500
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if conexao is not None:
+            conexao.close()
+
+
 @app.before_request
 def verificar_usuario_ativo():
 
