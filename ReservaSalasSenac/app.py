@@ -910,6 +910,7 @@ def alterar_status_usuario(id_usuario):
             WHERE id_usuario = %s
         """, (novo_status, id_usuario))
 
+        reservas_canceladas = 0
         if novo_status == 0:
             # Ao desativar a conta, cancela somente reservas confirmadas
             # cujo horário de início ainda não chegou.
@@ -923,10 +924,14 @@ def alterar_status_usuario(id_usuario):
                       OR (data_reserva = CURDATE() AND hora_inicio > CURTIME())
                   )
             """, (id_usuario,))
+            reservas_canceladas = cursor.rowcount
 
         conexao.commit()
         if novo_status == 0:
-            flash("Usuário desativado e reservas futuras confirmadas canceladas.", "success")
+            flash(
+                f"Usuário desativado. {reservas_canceladas} reserva(s) futura(s) cancelada(s).",
+                "success",
+            )
         else:
             flash("Usuário reativado com sucesso.", "success")
         return redirect(url_for("listar_usuarios"))
