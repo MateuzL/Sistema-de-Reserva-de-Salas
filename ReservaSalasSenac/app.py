@@ -1130,7 +1130,7 @@ def enviar_lembretes_reserva():
             FROM reserva r
             WHERE r.status = 'Confirmada'
               AND TIMESTAMP(r.data_reserva, r.hora_inicio) >= DATE_ADD(NOW(), INTERVAL 24 HOUR)
-              AND TIMESTAMP(r.data_reserva, r.hora_inicio) < DATE_ADD(NOW(), INTERVAL 24 HOUR 15 MINUTE)
+              AND TIMESTAMP(r.data_reserva, r.hora_inicio) < DATE_ADD(DATE_ADD(NOW(), INTERVAL 24 HOUR), INTERVAL 15 MINUTE)
         """)
         reservas = cursor.fetchall()
 
