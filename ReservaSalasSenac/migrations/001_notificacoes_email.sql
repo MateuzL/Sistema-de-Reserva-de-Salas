@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS notificacao_email_reserva (
     id_notificacao BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     id_reserva INT NOT NULL,
     tipo VARCHAR(40) NOT NULL,
-    status ENUM('pendente', 'enviado', 'erro') NOT NULL DEFAULT 'pendente',
+    status ENUM('pendente', 'enviando', 'enviado', 'erro') NOT NULL DEFAULT 'pendente',
     enviado_em DATETIME NULL,
     erro TEXT NULL,
     criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
