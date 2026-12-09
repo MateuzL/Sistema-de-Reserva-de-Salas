@@ -251,9 +251,9 @@ def login():
 
         flash("Login realizado com sucesso!", "success")
         return redirect(url_for("dashboard"))
-    except:
+    except Exception:
         app.logger.exception("Erro durante o login")
-        flash("Não foi possivel realizar o login.", "danger")
+        flash("Não foi possível realizar o login.", "danger")
         return redirect(url_for("login"))
 
     finally:
