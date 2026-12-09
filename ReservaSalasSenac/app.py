@@ -107,7 +107,7 @@ def reservar():
             cursor = conexao.cursor(dictionary=True)
             cursor.execute('SELECT id_sala, nome FROM sala WHERE ativa = 1 ORDER BY id_sala')
             salas = cursor.fetchall()
-            return render_template("reservar.html", salas=salas)
+            return render_template("reservar.html", salas=salas, hoje=date.today().isoformat())
         except Error:
             app.logger.exception('Falha ao carregar as salas')
             return render_template('erro.html', mensagem="Não foi possivel carregar o formulário."), 500
@@ -141,6 +141,12 @@ def reservar():
     if data_reserva < date.today():
         flash("A data não pode estar no passado.", "danger")
         return redirect("/reservar")
+
+    if data_reserva == date.today():
+        horario_inicio_reserva = datetime.combine(data_reserva, hora_inicio)
+        if horario_inicio_reserva <= datetime.now():
+            flash("Não é possível reservar um horário que já passou.", "danger")
+            return redirect("/reservar")
 
     if not finalidade or len(finalidade) > 200:
         flash("A finalidade deve ter entre 1 e 200 caracteres.", "danger")
@@ -367,7 +373,7 @@ def editar_reserva(id_reserva):
             return redirect(request.url)
         try:
             data_obj = date.fromisoformat(data_reserva)
-            inicio_ojb = datetime.strptime(hora_inicio, "%H:%M").time()
+            inicio_obj = datetime.strptime(hora_inicio, "%H:%M").time()
             fim_obj = datetime.strptime(hora_fim, "%H:%M").time()
         except ValueError:
             flash("Data ou horário inválido.", "danger")
