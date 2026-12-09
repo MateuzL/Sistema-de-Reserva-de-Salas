@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 def enviar_email(destinatario, assunto, texto, html=None):
     """Envia uma mensagem sem interromper a operação principal em caso de falha."""
     servidor = os.getenv("BREVO_SMTP_SERVER", "smtp-relay.brevo.com")
-    porta = int(os.getenv("BREVO_SMTP_PORT", "587"))
+    porta_configurada = os.getenv("BREVO_SMTP_PORT", "587")
     login = os.getenv("BREVO_SMTP_LOGIN", "")
     senha = os.getenv("BREVO_SMTP_KEY", "")
     remetente = os.getenv("EMAIL_FROM", "")
@@ -30,6 +30,7 @@ def enviar_email(destinatario, assunto, texto, html=None):
         mensagem.add_alternative(html, subtype="html")
 
     try:
+        porta = int(porta_configurada)
         with smtplib.SMTP(servidor, porta, timeout=15) as smtp:
             smtp.ehlo()
             smtp.starttls()
