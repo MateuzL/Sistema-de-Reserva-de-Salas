@@ -381,7 +381,12 @@ def editar_reserva(id_reserva):
         if data_obj < date.today():
             flash("Não é permitido reservar datas passadas.", "warning")
             return redirect(request.url)
-        if inicio_ojb >= fim_obj:
+        if data_obj == date.today():
+            inicio_reserva = datetime.combine(data_obj, inicio_obj)
+            if inicio_reserva <= datetime.now():
+                flash("Não é possível alterar a reserva para um horário que já passou.", "warning")
+                return redirect(request.url)
+        if inicio_obj >= fim_obj:
             flash("A hora inicial deve ser menor que a final.", "warning")
             return redirect(request.url)
 
