@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from werkzeug.security import (check_password_hash, generate_password_hash)
 from functools import wraps
 from datetime import timedelta
+from email_service import enviar_email, email_notificacao
 
 load_dotenv()
 app = Flask(__name__)
@@ -17,6 +18,54 @@ if not app.secret_key:
     raise RuntimeError("Configure a CHAVE SECRETA no arquivo .env")
 
 SUPERUSUARIO = 1
+
+def enviar_notificacao_usuario(email, nome, assunto, titulo, mensagem, detalhes=None):
+    if not email:
+        app.logger.warning("Notificação ignorada: usuário sem e-mail cadastrado.")
+        return False
+    texto, html = email_notificacao(titulo, f"Olá, {nome}!", mensagem, detalhes)
+    return enviar_email(email, assunto, texto, html)
+
+
+def enviar_notificacao_reserva(id_reserva, titulo, mensagem):
+    conexao = None
+    cursor = None
+    try:
+        conexao = conectar_banco()
+        cursor = conexao.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT u.nome, u.email, s.nome AS nome_sala,
+                   r.data_reserva, r.hora_inicio, r.hora_fim,
+                   r.finalidade, r.status
+            FROM reserva r
+            INNER JOIN usuario u ON u.id_usuario = r.id_usuario
+            INNER JOIN sala s ON s.id_sala = r.id_sala
+            WHERE r.id_reserva = %s
+        """, (id_reserva,))
+        reserva = cursor.fetchone()
+        if not reserva:
+            app.logger.warning("Reserva %s não encontrada para notificação.", id_reserva)
+            return False
+        detalhes = [
+            ("Sala", reserva["nome_sala"]),
+            ("Data", reserva["data_reserva"].strftime("%d/%m/%Y")),
+            ("Horário", f'{formatar_hora(reserva["hora_inicio"])} às {formatar_hora(reserva["hora_fim"])}'),
+            ("Finalidade", reserva["finalidade"]),
+            ("Situação", reserva["status"]),
+        ]
+        return enviar_notificacao_usuario(
+            reserva["email"], reserva["nome"], titulo, titulo, mensagem, detalhes
+        )
+    except Exception:
+        app.logger.exception("Não foi possível preparar o e-mail da reserva %s.", id_reserva)
+        return False
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if conexao is not None:
+            conexao.close()
+
+
 ADMINISTRATIVO = 2
 DOCENTE = 3
 
@@ -203,7 +252,12 @@ def reservar():
             id_usuario, id_sala, data_reserva,
             hora_inicio, hora_fim, finalidade, "Confirmada"
         ))
+        id_reserva = cursor.lastrowid
         conexao.commit()
+        enviar_notificacao_reserva(
+            id_reserva, "Reserva confirmada",
+            "Sua reserva foi registrada e está confirmada."
+        )
         flash("Reserva realizada com sucesso!", "success")
         return redirect("/reservar")
     except Error:
@@ -444,6 +498,10 @@ def editar_reserva(id_reserva):
                     id_usuario
                 ))
         conexao.commit()
+        enviar_notificacao_reserva(
+            id_reserva, "Reserva alterada",
+            "Os dados da sua reserva foram atualizados."
+        )
         flash("Reserva atualizada com sucesso!","success")
         return redirect(url_for("minhas_reservas"))
 
@@ -502,6 +560,10 @@ def cancelar_reserva(id_reserva):
             WHERE id_reserva = %s AND id_usuario = %s AND status = 'Confirmada'
         """, (id_reserva, id_usuario))
         conexao.commit()
+        enviar_notificacao_reserva(
+            id_reserva, "Reserva cancelada",
+            "Sua reserva foi cancelada."
+        )
         flash("Reserva cancelada com sucesso!", "success")
         return redirect(url_for("minhas_reservas"))
     except Exception:
@@ -648,6 +710,11 @@ def cadastrar_usuario():
                         (%s, %s, %s, %s, 1)
                     """, (id_perfil, nome, email, senha_hash))
             conexao.commit()
+            enviar_notificacao_usuario(
+                email, nome, "Bem-vindo ao Senac Reserva",
+                "Conta criada com sucesso",
+                "Seu acesso ao sistema Senac Reserva foi criado. Você já pode entrar utilizando seu e-mail e a senha definida no cadastro."
+            )
             flash("Usuário cadastrado com sucesso!","success")
             return redirect(url_for("listar_usuarios"))
         return render_template("cadastrar_usuario.html", perfis=perfis)
@@ -879,7 +946,7 @@ def alterar_status_usuario(id_usuario):
             return redirect(url_for("listar_usuarios"))
 
         cursor.execute("""
-            SELECT ativo, id_perfil
+            SELECT ativo, id_perfil, nome, email
             FROM usuario
             WHERE id_usuario = %s
             FOR UPDATE
@@ -928,6 +995,13 @@ def alterar_status_usuario(id_usuario):
 
         conexao.commit()
         if novo_status == 0:
+            enviar_notificacao_usuario(
+                usuario["email"], usuario["nome"],
+                "Conta desativada - Senac Reserva",
+                "Sua conta foi desativada",
+                f"Sua conta de acesso ao Senac Reserva foi desativada por um administrador. {reservas_canceladas} reserva(s) futura(s) também foram canceladas.",
+                [("Reservas futuras canceladas", reservas_canceladas)]
+            )
             flash(
                 f"Usuário desativado. {reservas_canceladas} reserva(s) futura(s) cancelada(s).",
                 "success",
@@ -963,7 +1037,7 @@ def redefinir_senha(id_usuario):
     try:
 
         cursor.execute("""
-            SELECT id_usuario, nome
+            SELECT id_usuario, nome, email
             FROM usuario
             WHERE id_usuario = %s
         """, (id_usuario,))
@@ -1011,6 +1085,12 @@ def redefinir_senha(id_usuario):
             ))
 
             conexao.commit()
+            enviar_notificacao_usuario(
+                usuario["email"], usuario["nome"],
+                "Senha alterada - Senac Reserva",
+                "Senha alterada",
+                "A senha da sua conta no Senac Reserva foi redefinida por um administrador. Se você não reconhece essa alteração, entre em contato com o suporte."
+            )
 
             flash(
                 "Senha redefinida com sucesso!",
@@ -1028,6 +1108,87 @@ def redefinir_senha(id_usuario):
 
         cursor.close()
         conexao.close()
+
+
+@app.route("/tarefas/lembretes-reserva", methods=["POST"])
+def enviar_lembretes_reserva():
+    """Endpoint para cron externo; exige token e a migração de notificações."""
+    token_configurado = os.getenv("REMINDER_CRON_SECRET", "")
+    token_recebido = request.headers.get("Authorization", "")
+    if not token_configurado or token_recebido != f"Bearer {token_configurado}":
+        return {"erro": "Não autorizado."}, 401
+
+    conexao = None
+    cursor = None
+    enviados = 0
+    falhas = 0
+    try:
+        conexao = conectar_banco()
+        cursor = conexao.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT r.id_reserva
+            FROM reserva r
+            WHERE r.status = 'Confirmada'
+              AND TIMESTAMP(r.data_reserva, r.hora_inicio) >= DATE_ADD(NOW(), INTERVAL 24 HOUR)
+              AND TIMESTAMP(r.data_reserva, r.hora_inicio) < DATE_ADD(DATE_ADD(NOW(), INTERVAL 24 HOUR), INTERVAL 15 MINUTE)
+        """)
+        reservas = cursor.fetchall()
+
+        for item in reservas:
+            id_reserva = item["id_reserva"]
+            cursor.execute("""
+                INSERT INTO notificacao_email_reserva
+                    (id_reserva, tipo, status)
+                VALUES (%s, 'lembrete_24h', 'pendente')
+                ON DUPLICATE KEY UPDATE
+                    status = IF(status = 'erro', 'pendente', status)
+            """, (id_reserva,))
+            conexao.commit()
+
+            # Apenas uma execução do cron pode assumir o envio deste lembrete.
+            cursor.execute("""
+                UPDATE notificacao_email_reserva
+                SET status = 'enviando', erro = NULL
+                WHERE id_reserva = %s
+                  AND tipo = 'lembrete_24h'
+                  AND status = 'pendente'
+            """, (id_reserva,))
+            assumido = cursor.rowcount == 1
+            conexao.commit()
+            if not assumido:
+                continue
+
+            sucesso = enviar_notificacao_reserva(
+                id_reserva, "Lembrete: reserva amanhã",
+                "Este é um lembrete de que você tem uma reserva confirmada em aproximadamente 24 horas."
+            )
+            if sucesso:
+                cursor.execute("""
+                    UPDATE notificacao_email_reserva
+                    SET status = 'enviado', enviado_em = NOW(), erro = NULL
+                    WHERE id_reserva = %s AND tipo = 'lembrete_24h'
+                """, (id_reserva,))
+                enviados += 1
+            else:
+                cursor.execute("""
+                    UPDATE notificacao_email_reserva
+                    SET status = 'erro', erro = 'Falha no envio SMTP'
+                    WHERE id_reserva = %s AND tipo = 'lembrete_24h'
+                """, (id_reserva,))
+                falhas += 1
+            conexao.commit()
+
+        return {"processadas": len(reservas), "enviados": enviados, "falhas": falhas}, 200
+    except Exception:
+        if conexao is not None:
+            conexao.rollback()
+        app.logger.exception("Erro ao processar lembretes de reserva")
+        return {"erro": "Falha ao processar lembretes. Verifique os logs."}, 500
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if conexao is not None:
+            conexao.close()
 
 
 @app.before_request
