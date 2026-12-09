@@ -858,53 +858,90 @@ def alterar_status_usuario(id_usuario):
         flash("Você não pode desativar sua própria conta.", "warning")
         return redirect(url_for("listar_usuarios"))
 
-    conexao = conectar_banco()
-    cursor = conexao.cursor(dictionary=True)
-
+    conexao = None
+    cursor = None
     try:
+        conexao = conectar_banco()
+        conexao.start_transaction()
+        cursor = conexao.cursor(dictionary=True)
+
+        # Serializa alterações administrativas para proteger a última conta
+        # de Superusuário ativa.
         cursor.execute("""
-                SELECT id_perfil
-                FROM perfil 
-                WHERE id_perfil = 1
-                FOR UPDATE""")
-        cursor.fetchone()
+            SELECT id_perfil
+            FROM perfil
+            WHERE id_perfil = %s
+            FOR UPDATE
+        """, (SUPERUSUARIO,))
+        if cursor.fetchone() is None:
+            conexao.rollback()
+            flash("Perfil de Superusuário não encontrado.", "danger")
+            return redirect(url_for("listar_usuarios"))
 
         cursor.execute("""
-                SELECT ativo, id_perfil
-                FROM usuario
-                WHERE id_usuario = %s
-                """, (id_usuario,))
+            SELECT ativo, id_perfil
+            FROM usuario
+            WHERE id_usuario = %s
+            FOR UPDATE
+        """, (id_usuario,))
         usuario = cursor.fetchone()
 
         if usuario is None:
-            flash("Usuário não encontrado.","danger")
+            conexao.rollback()
+            flash("Usuário não encontrado.", "danger")
             return redirect(url_for("listar_usuarios"))
-        if usuario["ativo"] == 1:
-            novo_status = 0
-        else:
-            novo_status = 1
 
-        if (novo_status == 0 and usuario["id_perfil"] == SUPERUSUARIO):
+        novo_status = 0 if usuario["ativo"] == 1 else 1
+
+        if novo_status == 0 and usuario["id_perfil"] == SUPERUSUARIO:
             cursor.execute("""
-                    SELECT COUNT(*) AS total
-                    FROM usuario
-                    WHERE id_perfil = 1 AND ativo = 1""")
+                SELECT COUNT(*) AS total
+                FROM usuario
+                WHERE id_perfil = %s AND ativo = 1
+            """, (SUPERUSUARIO,))
             if cursor.fetchone()["total"] <= 1:
-                flash("Não é possivel desativar o ultimo SUPERUSARIO", "warning")
+                conexao.rollback()
+                flash("Não é possível desativar o último Superusuário ativo.", "warning")
                 return redirect(url_for("listar_usuarios"))
 
         cursor.execute("""
-                UPDATE usuario
-                SET ativo = %s
+            UPDATE usuario
+            SET ativo = %s
+            WHERE id_usuario = %s
+        """, (novo_status, id_usuario))
+
+        if novo_status == 0:
+            # Ao desativar a conta, cancela somente reservas confirmadas
+            # cujo horário de início ainda não chegou.
+            cursor.execute("""
+                UPDATE reserva
+                SET status = 'Cancelada'
                 WHERE id_usuario = %s
-                """,(novo_status, id_usuario))
+                  AND status = 'Confirmada'
+                  AND (
+                      data_reserva > CURDATE()
+                      OR (data_reserva = CURDATE() AND hora_inicio > CURTIME())
+                  )
+            """, (id_usuario,))
+
         conexao.commit()
-        flash("Status do usuario alterado com sucesso.", "success")
+        if novo_status == 0:
+            flash("Usuário desativado e reservas futuras confirmadas canceladas.", "success")
+        else:
+            flash("Usuário reativado com sucesso.", "success")
+        return redirect(url_for("listar_usuarios"))
+
+    except Exception:
+        if conexao is not None:
+            conexao.rollback()
+        app.logger.exception("Erro ao alterar status do usuário")
+        flash("Não foi possível alterar o status do usuário.", "danger")
         return redirect(url_for("listar_usuarios"))
     finally:
-        cursor.close()
-        conexao.close()
-
+        if cursor is not None:
+            cursor.close()
+        if conexao is not None:
+            conexao.close()
 
 
 @app.route(
