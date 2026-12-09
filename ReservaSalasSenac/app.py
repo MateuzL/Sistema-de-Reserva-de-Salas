@@ -1145,13 +1145,17 @@ def enviar_lembretes_reserva():
             """, (id_reserva,))
             conexao.commit()
 
+            # Apenas uma execução do cron pode assumir o envio deste lembrete.
             cursor.execute("""
-                SELECT status
-                FROM notificacao_email_reserva
-                WHERE id_reserva = %s AND tipo = 'lembrete_24h'
+                UPDATE notificacao_email_reserva
+                SET status = 'enviando', erro = NULL
+                WHERE id_reserva = %s
+                  AND tipo = 'lembrete_24h'
+                  AND status = 'pendente'
             """, (id_reserva,))
-            registro = cursor.fetchone()
-            if not registro or registro["status"] == "enviado":
+            assumido = cursor.rowcount == 1
+            conexao.commit()
+            if not assumido:
                 continue
 
             sucesso = enviar_notificacao_reserva(
