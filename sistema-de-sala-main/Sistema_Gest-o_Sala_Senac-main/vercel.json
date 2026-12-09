@@ -1,8 +1,0 @@
-{
-  "crons": [
-    {
-      "path": "/tarefas/enviar-lembretes",
-      "schedule": "0 13 * * *"
-    }
-  ]
-}

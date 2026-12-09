@@ -9,8 +9,6 @@ from dotenv import load_dotenv
 from werkzeug.security import (check_password_hash, generate_password_hash)
 from functools import wraps
 from datetime import timedelta
-from zoneinfo import ZoneInfo
-from email_service import enviar_email
 
 load_dotenv()
 app = Flask(__name__)
@@ -58,44 +56,8 @@ def conectar_banco():
         user=os.getenv("DB_USER"),
         password=os.getenv("DB_PASSWORD"),
         database=os.getenv("DB_NAME"),
-        port=int(os.getenv("DB_PORT", "3306"))
+        port=int(os.getenv("DB_PORT", 3307))
     )
-
-
-def enviar_notificacao(destinatario, assunto, mensagem):
-    """Envia e-mail sem desfazer uma operação já confirmada no banco."""
-    if not destinatario:
-        app.logger.warning("Notificação não enviada: usuário sem e-mail cadastrado.")
-        return False
-    try:
-        return enviar_email(destinatario, assunto, mensagem)
-    except Exception:
-        app.logger.exception("Falha ao enviar notificação para %s", destinatario)
-        return False
-
-
-def formatar_dados_reserva(nome_sala, data_reserva, hora_inicio, hora_fim, finalidade=None):
-    data_formatada = data_reserva.strftime("%d/%m/%Y") if hasattr(data_reserva, "strftime") else str(data_reserva)
-    dados = (
-        f"Sala: {nome_sala}\n"
-        f"Data: {data_formatada}\n"
-        f"Horário: {formatar_hora(hora_inicio)} às {formatar_hora(hora_fim)}"
-    )
-    if finalidade:
-        dados += f"\nFinalidade: {finalidade}"
-    return dados
-
-
-def buscar_dados_reserva_email(cursor, id_reserva):
-    cursor.execute("""
-        SELECT u.nome, u.email, s.nome AS nome_sala,
-               r.data_reserva, r.hora_inicio, r.hora_fim, r.finalidade
-        FROM reserva r
-        INNER JOIN usuario u ON u.id_usuario = r.id_usuario
-        INNER JOIN sala s ON s.id_sala = r.id_sala
-        WHERE r.id_reserva = %s
-    """, (id_reserva,))
-    return cursor.fetchone()
 
 @app.route("/")
 def inicio():
@@ -145,7 +107,7 @@ def reservar():
             cursor = conexao.cursor(dictionary=True)
             cursor.execute('SELECT id_sala, nome FROM sala WHERE ativa = 1 ORDER BY id_sala')
             salas = cursor.fetchall()
-            return render_template("reservar.html", salas=salas, hoje=date.today().isoformat())
+            return render_template("reservar.html", salas=salas)
         except Error:
             app.logger.exception('Falha ao carregar as salas')
             return render_template('erro.html', mensagem="Não foi possivel carregar o formulário."), 500
@@ -178,13 +140,7 @@ def reservar():
 
     if data_reserva < date.today():
         flash("A data não pode estar no passado.", "danger")
-        return redirect(url_for("reservar"))
-
-    if data_reserva == date.today():
-        horario_inicio_reserva = datetime.combine(data_reserva, hora_inicio)
-        if horario_inicio_reserva <= datetime.now():
-            flash("Não é possível reservar um horário que já passou.", "danger")
-            return redirect(url_for("reservar"))
+        return redirect("/reservar")
 
     if not finalidade or len(finalidade) > 200:
         flash("A finalidade deve ter entre 1 e 200 caracteres.", "danger")
@@ -241,19 +197,7 @@ def reservar():
             id_usuario, id_sala, data_reserva,
             hora_inicio, hora_fim, finalidade, "Confirmada"
         ))
-        id_nova_reserva = cursor.lastrowid
-        dados_email = buscar_dados_reserva_email(cursor, id_nova_reserva)
         conexao.commit()
-        if dados_email:
-            detalhes = formatar_dados_reserva(
-                dados_email["nome_sala"], dados_email["data_reserva"],
-                dados_email["hora_inicio"], dados_email["hora_fim"], dados_email["finalidade"]
-            )
-            enviar_notificacao(
-                dados_email["email"],
-                "Reserva confirmada - Sistema de Gestão de Salas",
-                f"Olá, {dados_email['nome']}!\n\nSua reserva foi confirmada.\n\n{detalhes}\n\nAgradecemos por utilizar o sistema."
-            )
         flash("Reserva realizada com sucesso!", "success")
         return redirect("/reservar")
     except Error:
@@ -423,7 +367,7 @@ def editar_reserva(id_reserva):
             return redirect(request.url)
         try:
             data_obj = date.fromisoformat(data_reserva)
-            inicio_obj = datetime.strptime(hora_inicio, "%H:%M").time()
+            inicio_ojb = datetime.strptime(hora_inicio, "%H:%M").time()
             fim_obj = datetime.strptime(hora_fim, "%H:%M").time()
         except ValueError:
             flash("Data ou horário inválido.", "danger")
@@ -431,14 +375,7 @@ def editar_reserva(id_reserva):
         if data_obj < date.today():
             flash("Não é permitido reservar datas passadas.", "warning")
             return redirect(request.url)
-
-        if data_obj == date.today():
-            horario_inicio_reserva = datetime.combine(data_obj, inicio_obj)
-            if horario_inicio_reserva <= datetime.now():
-                flash("Não é possível editar para um horário que já passou.", "danger")
-                return redirect(request.url)
-
-        if inicio_obj >= fim_obj:
+        if inicio_ojb >= fim_obj:
             flash("A hora inicial deve ser menor que a final.", "warning")
             return redirect(request.url)
 
@@ -495,18 +432,7 @@ def editar_reserva(id_reserva):
                     id_reserva,
                     id_usuario
                 ))
-        dados_email = buscar_dados_reserva_email(cursor, id_reserva)
         conexao.commit()
-        if dados_email:
-            detalhes = formatar_dados_reserva(
-                dados_email["nome_sala"], dados_email["data_reserva"],
-                dados_email["hora_inicio"], dados_email["hora_fim"], dados_email["finalidade"]
-            )
-            enviar_notificacao(
-                dados_email["email"],
-                "Reserva alterada - Sistema de Gestão de Salas",
-                f"Olá, {dados_email['nome']}!\n\nSua reserva foi alterada. Confira os novos dados:\n\n{detalhes}"
-            )
         flash("Reserva atualizada com sucesso!","success")
         return redirect(url_for("minhas_reservas"))
 
@@ -543,43 +469,15 @@ def cancelar_reserva(id_reserva):
 
     try:
         conexao = conectar_banco()
-        cursor = conexao.cursor(dictionary=True)
-
-        cursor.execute("""
-                SELECT r.data_reserva, r.hora_inicio, r.hora_fim, r.finalidade,
-                       u.nome, u.email, s.nome AS nome_sala
-                FROM reserva r
-                INNER JOIN usuario u ON u.id_usuario = r.id_usuario
-                INNER JOIN sala s ON s.id_sala = r.id_sala
-                WHERE r.id_reserva = %s
-                  AND r.id_usuario = %s
-                  AND r.status = 'Confirmada'
-                FOR UPDATE
-                """, (id_reserva, id_usuario))
-        reserva = cursor.fetchone()
-
-        if reserva is None:
-            conexao.rollback()
-            flash("Reserva não encontrada ou já cancelada.", "warning")
-            return redirect(url_for("minhas_reservas"))
-
-        hora_inicio_reserva = formatar_hora(reserva["hora_inicio"])
-        inicio_evento = datetime.combine(
-            reserva["data_reserva"],
-            datetime.strptime(hora_inicio_reserva, "%H:%M").time()
-        )
-        if inicio_evento <= datetime.now():
-            conexao.rollback()
-            flash("Não é possível cancelar uma reserva após o início do acontecimento.", "warning")
-            return redirect(url_for("minhas_reservas"))
+        cursor = conexao.cursor()
 
         cursor.execute("""
                 UPDATE reserva
                 SET status = 'Cancelada'
                 WHERE id_reserva = %s
-                  AND id_usuario = %s
-                  AND status = 'Confirmada'
-                """, (id_reserva, id_usuario))
+                    AND id_usuario = %s
+                    AND status = 'Confirmada'
+                    """, (id_reserva, id_usuario))
         if cursor.rowcount == 0:
             conexao.rollback()
 
@@ -588,15 +486,6 @@ def cancelar_reserva(id_reserva):
             return redirect( url_for("minhas_reservas"))
 
         conexao.commit()
-        detalhes = formatar_dados_reserva(
-            reserva["nome_sala"], reserva["data_reserva"],
-            reserva["hora_inicio"], reserva["hora_fim"], reserva["finalidade"]
-        )
-        enviar_notificacao(
-            reserva["email"],
-            "Reserva cancelada - Sistema de Gestão de Salas",
-            f"Olá, {reserva['nome']}!\n\nSua reserva foi cancelada.\n\n{detalhes}"
-        )
 
         flash("Reserva cancelada com sucesso!", "success")
         return redirect( url_for("minhas_reservas"))
@@ -619,76 +508,39 @@ def todas_reservas():
     conexao = None
     cursor = None
     try:
-        # Filtros recebidos pela URL: ?responsavel=&sala=&data=&status=
-        responsavel = request.args.get("responsavel", "").strip()
-        sala_filtro = request.args.get("sala", "").strip()
-        data_filtro = request.args.get("data", "").strip()
-        status_filtro = request.args.get("status", "").strip()
-
         conexao = conectar_banco()
         cursor = conexao.cursor(dictionary=True)
-
-        condicoes = []
-        parametros = []
-        if responsavel:
-            condicoes.append("u.nome LIKE %s")
-            parametros.append(f"%{responsavel}%")
-        if sala_filtro:
-            condicoes.append("r.id_sala = %s")
-            parametros.append(sala_filtro)
-        if data_filtro:
-            try:
-                date.fromisoformat(data_filtro)
-            except ValueError:
-                flash("A data informada no filtro é inválida.", "warning")
-                return redirect(url_for("todas_reservas"))
-            condicoes.append("r.data_reserva = %s")
-            parametros.append(data_filtro)
-        if status_filtro in ("Confirmada", "Cancelada"):
-            condicoes.append("r.status = %s")
-            parametros.append(status_filtro)
-
-        where_sql = ("WHERE " + " AND ".join(condicoes)) if condicoes else ""
-        cursor.execute(f"""
+        cursor.execute("""
                 SELECT
                     r.id_reserva,
                     u.nome AS nome_usuario,
                     s.nome AS nome_sala,
-                    r.id_sala,
                     r.data_reserva,
                     r.hora_inicio,
                     r.hora_fim,
                     r.finalidade,
                     r.status
-                FROM reserva r
-                INNER JOIN usuario u ON r.id_usuario = u.id_usuario
-                INNER JOIN sala s ON r.id_sala = s.id_sala
-                {where_sql}
-                ORDER BY r.data_reserva DESC, r.hora_inicio DESC
-                """, parametros)
+                    FROM reserva r
+                    INNER JOIN usuario u
+                        ON r.id_usuario = u.id_usuario
+                    INNER JOIN sala s
+                        ON r.id_sala = s.id_sala
+                    ORDER BY
+                        r.data_reserva DESC,
+                        r.hora_inicio DESC
+                    """)
         reservas = cursor.fetchall()
-
-        cursor.execute("SELECT id_sala, nome FROM sala ORDER BY nome")
-        salas = cursor.fetchall()
-        return render_template(
-            "todas_reservas.html",
-            reservas=reservas,
-            salas=salas,
-            filtros={
-                "responsavel": responsavel,
-                "sala": sala_filtro,
-                "data": data_filtro,
-                "status": status_filtro,
-            },
-        )
+        return render_template("todas_reservas.html", reservas=reservas)
 
     except Exception:
-        app.logger.exception("Erro ao consultar todas as reservas.")
-        flash("Não foi possível consultar as reservas.", "danger")
+        app.logger.exception(
+            "Erro ao consultar todas as reservas.")
+        flash("Não foi possivel consultar as reservas.", "danger")
         return redirect(url_for("dashboard"))
     finally:
         if cursor is not None:
             cursor.close()
+
         if conexao is not None:
             conexao.close()
 
@@ -762,11 +614,6 @@ def cadastrar_usuario():
                         (%s, %s, %s, %s, 1)
                     """, (id_perfil, nome, email, senha_hash))
             conexao.commit()
-            enviar_notificacao(
-                email,
-                "Bem-vindo(a) ao Sistema de Gestão de Salas",
-                f"Olá, {nome}!\n\nSua conta foi cadastrada com sucesso. Você já pode acessar o sistema com seu e-mail e a senha definida no cadastro.\n\nPor segurança, nunca compartilhe sua senha."
-            )
             flash("Usuário cadastrado com sucesso!","success")
             return redirect(url_for("listar_usuarios"))
         return render_template("cadastrar_usuario.html", perfis=perfis)
@@ -977,86 +824,52 @@ def alterar_status_usuario(id_usuario):
         flash("Você não pode desativar sua própria conta.", "warning")
         return redirect(url_for("listar_usuarios"))
 
-    conexao = None
-    cursor = None
+    conexao = conectar_banco()
+    cursor = conexao.cursor(dictionary=True)
+
     try:
-        conexao = conectar_banco()
-        conexao.start_transaction()
-        cursor = conexao.cursor(dictionary=True)
+        cursor.execute("""
+                SELECT id_perfil
+                FROM perfil 
+                WHERE id_perfil = 1
+                FOR UPDATE""")
+        cursor.fetchone()
 
         cursor.execute("""
-                SELECT ativo, id_perfil, nome, email
+                SELECT ativo, id_perfil
                 FROM usuario
                 WHERE id_usuario = %s
-                FOR UPDATE
                 """, (id_usuario,))
         usuario = cursor.fetchone()
 
         if usuario is None:
-            conexao.rollback()
-            flash("Usuário não encontrado.", "danger")
+            flash("Usuário não encontrado.","danger")
             return redirect(url_for("listar_usuarios"))
+        if usuario["ativo"] == 1:
+            novo_status = 0
+        else:
+            novo_status = 1
 
-        novo_status = 0 if usuario["ativo"] == 1 else 1
-
-        if novo_status == 0 and usuario["id_perfil"] == SUPERUSUARIO:
+        if (novo_status == 0 and usuario["id_perfil"] == SUPERUSUARIO):
             cursor.execute("""
                     SELECT COUNT(*) AS total
                     FROM usuario
-                    WHERE id_perfil = %s AND ativo = 1
-                    """, (SUPERUSUARIO,))
+                    WHERE id_perfil = 1 AND ativo = 1""")
             if cursor.fetchone()["total"] <= 1:
-                conexao.rollback()
-                flash("Não é possível desativar o último superusuário.", "warning")
+                flash("Não é possivel desativar o ultimo SUPERUSARIO", "warning")
                 return redirect(url_for("listar_usuarios"))
 
         cursor.execute("""
                 UPDATE usuario
                 SET ativo = %s
                 WHERE id_usuario = %s
-                """, (novo_status, id_usuario))
-
-        reservas_canceladas = 0
-        if novo_status == 0:
-            # Cancela apenas reservas confirmadas cujo início ainda está no futuro.
-            cursor.execute("""
-                    UPDATE reserva
-                    SET status = 'Cancelada'
-                    WHERE id_usuario = %s
-                      AND status = 'Confirmada'
-                      AND (
-                          data_reserva > CURDATE()
-                          OR (data_reserva = CURDATE() AND hora_inicio > CURTIME())
-                      )
-                    """, (id_usuario,))
-            reservas_canceladas = cursor.rowcount
-
+                """,(novo_status, id_usuario))
         conexao.commit()
-        if novo_status == 0:
-            enviar_notificacao(
-                usuario["email"],
-                "Conta desativada - Sistema de Gestão de Salas",
-                f"Olá, {usuario['nome']}!\n\nSua conta no Sistema de Gestão de Salas foi desativada administrativamente. Caso acredite que isso ocorreu por engano, entre em contato com a administração."
-            )
-            flash(
-                f"Usuário desativado. {reservas_canceladas} reserva(s) futura(s) cancelada(s).",
-                "success",
-            )
-        else:
-            flash("Usuário reativado com sucesso.", "success")
-        return redirect(url_for("listar_usuarios"))
-
-    except Exception:
-        if conexao is not None:
-            conexao.rollback()
-        app.logger.exception("Erro ao alterar o status do usuário")
-        flash("Não foi possível alterar o status do usuário.", "danger")
+        flash("Status do usuario alterado com sucesso.", "success")
         return redirect(url_for("listar_usuarios"))
     finally:
-        if cursor is not None:
-            cursor.close()
-        if conexao is not None:
-            conexao.close()
+        cursor.close()
+        conexao.close()
 
 
 
@@ -1074,7 +887,7 @@ def redefinir_senha(id_usuario):
     try:
 
         cursor.execute("""
-            SELECT id_usuario, nome, email
+            SELECT id_usuario, nome
             FROM usuario
             WHERE id_usuario = %s
         """, (id_usuario,))
@@ -1122,11 +935,6 @@ def redefinir_senha(id_usuario):
             ))
 
             conexao.commit()
-            enviar_notificacao(
-                usuario["email"],
-                "Senha alterada - Sistema de Gestão de Salas",
-                f"Olá, {usuario['nome']}!\n\nA senha da sua conta foi alterada por um administrador. Se você não reconhece essa alteração, entre em contato imediatamente com a administração."
-            )
 
             flash(
                 "Senha redefinida com sucesso!",
@@ -1144,81 +952,6 @@ def redefinir_senha(id_usuario):
 
         cursor.close()
         conexao.close()
-
-
-@app.route("/tarefas/enviar-lembretes", methods=["GET"])
-def enviar_lembretes_reservas():
-    """Endpoint protegido para o agendador diário da Vercel."""
-    token = os.getenv("CRON_SECRET", "")
-    authorization = request.headers.get("Authorization", "")
-    if not token or authorization != f"Bearer {token}":
-        return {"erro": "Não autorizado"}, 401
-
-    conexao = None
-    cursor = None
-    enviados = 0
-    falhas = 0
-    try:
-        amanha = datetime.now(ZoneInfo("America/Campo_Grande")).date() + timedelta(days=1)
-        conexao = conectar_banco()
-        cursor = conexao.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT r.id_reserva, u.nome, u.email, s.nome AS nome_sala,
-                   r.data_reserva, r.hora_inicio, r.hora_fim, r.finalidade
-            FROM reserva r
-            INNER JOIN usuario u ON u.id_usuario = r.id_usuario
-            INNER JOIN sala s ON s.id_sala = r.id_sala
-            WHERE r.status = 'Confirmada'
-              AND r.data_reserva = %s
-        """, (amanha,))
-        reservas = cursor.fetchall()
-
-        for reserva in reservas:
-            chave = f"lembrete-reserva-{reserva['id_reserva']}"
-            cursor.execute("""
-                INSERT IGNORE INTO notificacao_email (chave_unica, status, criado_em)
-                VALUES (%s, 'processando', NOW())
-            """, (chave,))
-            if cursor.rowcount == 0:
-                cursor.execute("SELECT status FROM notificacao_email WHERE chave_unica = %s", (chave,))
-                registro = cursor.fetchone()
-                if registro and registro["status"] == "enviado":
-                    continue
-                cursor.execute("UPDATE notificacao_email SET status = 'processando' WHERE chave_unica = %s", (chave,))
-            conexao.commit()
-
-            detalhes = formatar_dados_reserva(
-                reserva["nome_sala"], reserva["data_reserva"],
-                reserva["hora_inicio"], reserva["hora_fim"], reserva["finalidade"]
-            )
-            ok = enviar_notificacao(
-                reserva["email"],
-                "Lembrete: sua reserva é amanhã",
-                f"Olá, {reserva['nome']}!\n\nEste é um lembrete de que você possui uma reserva para amanhã.\n\n{detalhes}\n\nAté lá!"
-            )
-            cursor.execute("""
-                UPDATE notificacao_email
-                SET status = %s, enviado_em = %s
-                WHERE chave_unica = %s
-            """, ("enviado" if ok else "falha",
-                  datetime.now(ZoneInfo("America/Campo_Grande")) if ok else None,
-                  chave))
-            conexao.commit()
-            if ok:
-                enviados += 1
-            else:
-                falhas += 1
-        return {"data_referencia": str(amanha), "enviados": enviados, "falhas": falhas}
-    except Exception:
-        if conexao is not None:
-            conexao.rollback()
-        app.logger.exception("Erro ao processar lembretes de reserva")
-        return {"erro": "Falha ao processar lembretes"}, 500
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conexao is not None:
-            conexao.close()
 
 
 @app.before_request
@@ -1336,7 +1069,7 @@ def cadastrar_sala():
     # Exibe o formulário
     if request.method == "GET":
 
-        return render_template("cadastrar_sala.html")
+        return render_template("cadastrar_salas.html")
 
     # Recebe os dados
     nome = request.form.get("nome", "").strip()
@@ -1720,13 +1453,13 @@ def suporte():
 
     equipe = [
         {
-            "nome": "Wander Luiz",
-            "cargo": "Docente do Curso de Desenvolvimento de Sistemas",
-            "descricao": "Responsável pela orientação no desenvolvimento do sistema.",
-            "foto": "Perfil.jpg",
-            "telefone": "(67) 99631-7498",
-            "whatsapp": "+55 67 9631-7498",
-            "email": "wander.flores@ms.senac.br"
+            "nome": "Nome do responsável 1",
+            "cargo": "Desenvolvimento de Sistemas",
+            "descricao": "Responsável pela manutenção e desenvolvimento do sistema.",
+            "foto": "suporte1.jpg",
+            "telefone": "(67) 9XXXX-XXXX",
+            "whatsapp": "",
+            "email": ""
         },
         {
             "nome": "Nome do responsável 2",
@@ -1743,6 +1476,7 @@ def suporte():
         "suporte.html",
         equipe=equipe
     )
+
 
 if __name__ == "__main__":
     app.run(debug=os.getenv('FLASK_DEBUG') == '1')

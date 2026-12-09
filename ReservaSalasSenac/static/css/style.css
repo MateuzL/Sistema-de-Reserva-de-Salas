@@ -8,7 +8,7 @@
     --texto-secundario: #64748B;
     --borda: #E2E8F0;
     --largura-sidebar: 260px;
-     --sombra: 0 4px 16px rgba(0, 43, 85, 0.06);
+    --sombra: 0 4px 16px rgba(0, 43, 85, 0.06);
 }
 * {
     box-sizing: border-box;
@@ -60,7 +60,6 @@ a{
     color: #B5CBE1;
     font-size: 11px;
     letter-spacing: 2px;
-    margin-top: 0;
 }
 
 .sidebar-menu {
@@ -468,6 +467,7 @@ body.sidebar-collapsed .main-wrapper {
 }
 
 
+
 /* ======================================
    CENTRAL DE SUPORTE
 ====================================== */
@@ -557,37 +557,4 @@ body.sidebar-collapsed .main-wrapper {
         bottom: 15px;
     }
 
-}
-
-/* Logotipos institucionais */
-/* 1. Ajuste o padding da caixa da marca (especialmente o valor de baixo) */
-.sidebar-brand {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0px;
-    padding: 15px 24px 0px 24px; /* Cima: 15px, Direita: 24px, Baixo: 0px, Esquerda: 24px */
-}
-
-/* 2. Ajuste o posicionamento da logo e do texto para não sobrar espaço vazio */
-.logo-menu {
-    display: block;
-    width: auto;
-    max-width: 280px;
-    max-height: 110px;
-    object-fit: contain;
-    margin-top: -10px; /* Usar margin negativa puxa a linha junto, diferente do transform */
-}
-
-.sidebar-brand small {
-    position: relative;
-    top: -15px;
-    left: 15px;
-    margin-bottom: -5px; /* Puxa a borda inferior mais para perto do texto */
-}
-
-/* 3. Diminua o espaço superior do menu para a palavra "PRINCIPAL" não ficar longe da linha */
-.sidebar-menu {
-    flex: 1;
-    padding: 10px 12px 20px 12px; /* Reduzi o padding de cima de 20px para 10px */
 }
