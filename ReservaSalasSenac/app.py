@@ -515,43 +515,64 @@ def cancelar_reserva(id_reserva):
 def todas_reservas():
     conexao = None
     cursor = None
+    responsavel = request.args.get("responsavel", "").strip()
+    sala_filtro = request.args.get("sala", "").strip()
+    data_filtro = request.args.get("data", "").strip()
+    status_filtro = request.args.get("status", "").strip()
     try:
         conexao = conectar_banco()
         cursor = conexao.cursor(dictionary=True)
-        cursor.execute("""
-                SELECT
-                    r.id_reserva,
-                    u.nome AS nome_usuario,
-                    s.nome AS nome_sala,
-                    r.data_reserva,
-                    r.hora_inicio,
-                    r.hora_fim,
-                    r.finalidade,
-                    r.status
-                    FROM reserva r
-                    INNER JOIN usuario u
-                        ON r.id_usuario = u.id_usuario
-                    INNER JOIN sala s
-                        ON r.id_sala = s.id_sala
-                    ORDER BY
-                        r.data_reserva DESC,
-                        r.hora_inicio DESC
-                    """)
+        condicoes = []
+        parametros = []
+        if responsavel:
+            condicoes.append("u.nome LIKE %s")
+            parametros.append(f"%{responsavel}%")
+        if sala_filtro:
+            try:
+                sala_id = int(sala_filtro)
+                if sala_id <= 0:
+                    raise ValueError
+                condicoes.append("r.id_sala = %s")
+                parametros.append(sala_id)
+            except ValueError:
+                sala_filtro = ""
+        if data_filtro:
+            try:
+                date.fromisoformat(data_filtro)
+                condicoes.append("r.data_reserva = %s")
+                parametros.append(data_filtro)
+            except ValueError:
+                data_filtro = ""
+        if status_filtro in ("Confirmada", "Cancelada"):
+            condicoes.append("r.status = %s")
+            parametros.append(status_filtro)
+        else:
+            status_filtro = ""
+        where_sql = "WHERE " + " AND ".join(condicoes) if condicoes else ""
+        cursor.execute(f"""
+            SELECT r.id_reserva, u.nome AS nome_usuario, s.nome AS nome_sala,
+                   r.id_sala, r.data_reserva, r.hora_inicio, r.hora_fim,
+                   r.finalidade, r.status
+            FROM reserva r
+            INNER JOIN usuario u ON r.id_usuario = u.id_usuario
+            INNER JOIN sala s ON r.id_sala = s.id_sala
+            {where_sql}
+            ORDER BY r.data_reserva DESC, r.hora_inicio DESC
+        """, parametros)
         reservas = cursor.fetchall()
-        return render_template("todas_reservas.html", reservas=reservas)
-
+        cursor.execute("SELECT id_sala, nome FROM sala ORDER BY nome")
+        salas = cursor.fetchall()
+        filtros = {"responsavel": responsavel, "sala": sala_filtro, "data": data_filtro, "status": status_filtro}
+        return render_template("todas_reservas.html", reservas=reservas, salas=salas, filtros=filtros)
     except Exception:
-        app.logger.exception(
-            "Erro ao consultar todas as reservas.")
-        flash("Não foi possivel consultar as reservas.", "danger")
+        app.logger.exception("Erro ao consultar todas as reservas.")
+        flash("Não foi possível consultar as reservas.", "danger")
         return redirect(url_for("dashboard"))
     finally:
         if cursor is not None:
             cursor.close()
-
         if conexao is not None:
             conexao.close()
-
 @app.route("/usuarios")
 @perfil_obrigatorio(SUPERUSUARIO)
 def listar_usuarios():
