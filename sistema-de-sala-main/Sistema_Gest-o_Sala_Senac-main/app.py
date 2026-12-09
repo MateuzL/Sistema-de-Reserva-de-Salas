@@ -9,8 +9,6 @@ from dotenv import load_dotenv
 from werkzeug.security import (check_password_hash, generate_password_hash)
 from functools import wraps
 from datetime import timedelta
-from zoneinfo import ZoneInfo
-from email_service import enviar_email
 
 load_dotenv()
 app = Flask(__name__)
@@ -57,45 +55,8 @@ def conectar_banco():
         host=os.getenv("DB_HOST"),
         user=os.getenv("DB_USER"),
         password=os.getenv("DB_PASSWORD"),
-        database=os.getenv("DB_NAME"),
-        port=int(os.getenv("DB_PORT", "3306"))
+        database=os.getenv("DB_NAME")
     )
-
-
-def enviar_notificacao(destinatario, assunto, mensagem):
-    """Envia e-mail sem desfazer uma operação já confirmada no banco."""
-    if not destinatario:
-        app.logger.warning("Notificação não enviada: usuário sem e-mail cadastrado.")
-        return False
-    try:
-        return enviar_email(destinatario, assunto, mensagem)
-    except Exception:
-        app.logger.exception("Falha ao enviar notificação para %s", destinatario)
-        return False
-
-
-def formatar_dados_reserva(nome_sala, data_reserva, hora_inicio, hora_fim, finalidade=None):
-    data_formatada = data_reserva.strftime("%d/%m/%Y") if hasattr(data_reserva, "strftime") else str(data_reserva)
-    dados = (
-        f"Sala: {nome_sala}\n"
-        f"Data: {data_formatada}\n"
-        f"Horário: {formatar_hora(hora_inicio)} às {formatar_hora(hora_fim)}"
-    )
-    if finalidade:
-        dados += f"\nFinalidade: {finalidade}"
-    return dados
-
-
-def buscar_dados_reserva_email(cursor, id_reserva):
-    cursor.execute("""
-        SELECT u.nome, u.email, s.nome AS nome_sala,
-               r.data_reserva, r.hora_inicio, r.hora_fim, r.finalidade
-        FROM reserva r
-        INNER JOIN usuario u ON u.id_usuario = r.id_usuario
-        INNER JOIN sala s ON s.id_sala = r.id_sala
-        WHERE r.id_reserva = %s
-    """, (id_reserva,))
-    return cursor.fetchone()
 
 @app.route("/")
 def inicio():
@@ -241,19 +202,7 @@ def reservar():
             id_usuario, id_sala, data_reserva,
             hora_inicio, hora_fim, finalidade, "Confirmada"
         ))
-        id_nova_reserva = cursor.lastrowid
-        dados_email = buscar_dados_reserva_email(cursor, id_nova_reserva)
         conexao.commit()
-        if dados_email:
-            detalhes = formatar_dados_reserva(
-                dados_email["nome_sala"], dados_email["data_reserva"],
-                dados_email["hora_inicio"], dados_email["hora_fim"], dados_email["finalidade"]
-            )
-            enviar_notificacao(
-                dados_email["email"],
-                "Reserva confirmada - Sistema de Gestão de Salas",
-                f"Olá, {dados_email['nome']}!\n\nSua reserva foi confirmada.\n\n{detalhes}\n\nAgradecemos por utilizar o sistema."
-            )
         flash("Reserva realizada com sucesso!", "success")
         return redirect("/reservar")
     except Error:
@@ -495,18 +444,7 @@ def editar_reserva(id_reserva):
                     id_reserva,
                     id_usuario
                 ))
-        dados_email = buscar_dados_reserva_email(cursor, id_reserva)
         conexao.commit()
-        if dados_email:
-            detalhes = formatar_dados_reserva(
-                dados_email["nome_sala"], dados_email["data_reserva"],
-                dados_email["hora_inicio"], dados_email["hora_fim"], dados_email["finalidade"]
-            )
-            enviar_notificacao(
-                dados_email["email"],
-                "Reserva alterada - Sistema de Gestão de Salas",
-                f"Olá, {dados_email['nome']}!\n\nSua reserva foi alterada. Confira os novos dados:\n\n{detalhes}"
-            )
         flash("Reserva atualizada com sucesso!","success")
         return redirect(url_for("minhas_reservas"))
 
@@ -546,14 +484,11 @@ def cancelar_reserva(id_reserva):
         cursor = conexao.cursor(dictionary=True)
 
         cursor.execute("""
-                SELECT r.data_reserva, r.hora_inicio, r.hora_fim, r.finalidade,
-                       u.nome, u.email, s.nome AS nome_sala
-                FROM reserva r
-                INNER JOIN usuario u ON u.id_usuario = r.id_usuario
-                INNER JOIN sala s ON s.id_sala = r.id_sala
-                WHERE r.id_reserva = %s
-                  AND r.id_usuario = %s
-                  AND r.status = 'Confirmada'
+                SELECT data_reserva, hora_inicio
+                FROM reserva
+                WHERE id_reserva = %s
+                  AND id_usuario = %s
+                  AND status = 'Confirmada'
                 FOR UPDATE
                 """, (id_reserva, id_usuario))
         reserva = cursor.fetchone()
@@ -588,15 +523,6 @@ def cancelar_reserva(id_reserva):
             return redirect( url_for("minhas_reservas"))
 
         conexao.commit()
-        detalhes = formatar_dados_reserva(
-            reserva["nome_sala"], reserva["data_reserva"],
-            reserva["hora_inicio"], reserva["hora_fim"], reserva["finalidade"]
-        )
-        enviar_notificacao(
-            reserva["email"],
-            "Reserva cancelada - Sistema de Gestão de Salas",
-            f"Olá, {reserva['nome']}!\n\nSua reserva foi cancelada.\n\n{detalhes}"
-        )
 
         flash("Reserva cancelada com sucesso!", "success")
         return redirect( url_for("minhas_reservas"))
@@ -762,11 +688,6 @@ def cadastrar_usuario():
                         (%s, %s, %s, %s, 1)
                     """, (id_perfil, nome, email, senha_hash))
             conexao.commit()
-            enviar_notificacao(
-                email,
-                "Bem-vindo(a) ao Sistema de Gestão de Salas",
-                f"Olá, {nome}!\n\nSua conta foi cadastrada com sucesso. Você já pode acessar o sistema com seu e-mail e a senha definida no cadastro.\n\nPor segurança, nunca compartilhe sua senha."
-            )
             flash("Usuário cadastrado com sucesso!","success")
             return redirect(url_for("listar_usuarios"))
         return render_template("cadastrar_usuario.html", perfis=perfis)
@@ -985,7 +906,7 @@ def alterar_status_usuario(id_usuario):
         cursor = conexao.cursor(dictionary=True)
 
         cursor.execute("""
-                SELECT ativo, id_perfil, nome, email
+                SELECT ativo, id_perfil
                 FROM usuario
                 WHERE id_usuario = %s
                 FOR UPDATE
@@ -1033,11 +954,6 @@ def alterar_status_usuario(id_usuario):
 
         conexao.commit()
         if novo_status == 0:
-            enviar_notificacao(
-                usuario["email"],
-                "Conta desativada - Sistema de Gestão de Salas",
-                f"Olá, {usuario['nome']}!\n\nSua conta no Sistema de Gestão de Salas foi desativada administrativamente. Caso acredite que isso ocorreu por engano, entre em contato com a administração."
-            )
             flash(
                 f"Usuário desativado. {reservas_canceladas} reserva(s) futura(s) cancelada(s).",
                 "success",
@@ -1074,7 +990,7 @@ def redefinir_senha(id_usuario):
     try:
 
         cursor.execute("""
-            SELECT id_usuario, nome, email
+            SELECT id_usuario, nome
             FROM usuario
             WHERE id_usuario = %s
         """, (id_usuario,))
@@ -1122,11 +1038,6 @@ def redefinir_senha(id_usuario):
             ))
 
             conexao.commit()
-            enviar_notificacao(
-                usuario["email"],
-                "Senha alterada - Sistema de Gestão de Salas",
-                f"Olá, {usuario['nome']}!\n\nA senha da sua conta foi alterada por um administrador. Se você não reconhece essa alteração, entre em contato imediatamente com a administração."
-            )
 
             flash(
                 "Senha redefinida com sucesso!",
@@ -1144,81 +1055,6 @@ def redefinir_senha(id_usuario):
 
         cursor.close()
         conexao.close()
-
-
-@app.route("/tarefas/enviar-lembretes", methods=["GET"])
-def enviar_lembretes_reservas():
-    """Endpoint protegido para o agendador diário da Vercel."""
-    token = os.getenv("CRON_SECRET", "")
-    authorization = request.headers.get("Authorization", "")
-    if not token or authorization != f"Bearer {token}":
-        return {"erro": "Não autorizado"}, 401
-
-    conexao = None
-    cursor = None
-    enviados = 0
-    falhas = 0
-    try:
-        amanha = datetime.now(ZoneInfo("America/Campo_Grande")).date() + timedelta(days=1)
-        conexao = conectar_banco()
-        cursor = conexao.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT r.id_reserva, u.nome, u.email, s.nome AS nome_sala,
-                   r.data_reserva, r.hora_inicio, r.hora_fim, r.finalidade
-            FROM reserva r
-            INNER JOIN usuario u ON u.id_usuario = r.id_usuario
-            INNER JOIN sala s ON s.id_sala = r.id_sala
-            WHERE r.status = 'Confirmada'
-              AND r.data_reserva = %s
-        """, (amanha,))
-        reservas = cursor.fetchall()
-
-        for reserva in reservas:
-            chave = f"lembrete-reserva-{reserva['id_reserva']}"
-            cursor.execute("""
-                INSERT IGNORE INTO notificacao_email (chave_unica, status, criado_em)
-                VALUES (%s, 'processando', NOW())
-            """, (chave,))
-            if cursor.rowcount == 0:
-                cursor.execute("SELECT status FROM notificacao_email WHERE chave_unica = %s", (chave,))
-                registro = cursor.fetchone()
-                if registro and registro["status"] == "enviado":
-                    continue
-                cursor.execute("UPDATE notificacao_email SET status = 'processando' WHERE chave_unica = %s", (chave,))
-            conexao.commit()
-
-            detalhes = formatar_dados_reserva(
-                reserva["nome_sala"], reserva["data_reserva"],
-                reserva["hora_inicio"], reserva["hora_fim"], reserva["finalidade"]
-            )
-            ok = enviar_notificacao(
-                reserva["email"],
-                "Lembrete: sua reserva é amanhã",
-                f"Olá, {reserva['nome']}!\n\nEste é um lembrete de que você possui uma reserva para amanhã.\n\n{detalhes}\n\nAté lá!"
-            )
-            cursor.execute("""
-                UPDATE notificacao_email
-                SET status = %s, enviado_em = %s
-                WHERE chave_unica = %s
-            """, ("enviado" if ok else "falha",
-                  datetime.now(ZoneInfo("America/Campo_Grande")) if ok else None,
-                  chave))
-            conexao.commit()
-            if ok:
-                enviados += 1
-            else:
-                falhas += 1
-        return {"data_referencia": str(amanha), "enviados": enviados, "falhas": falhas}
-    except Exception:
-        if conexao is not None:
-            conexao.rollback()
-        app.logger.exception("Erro ao processar lembretes de reserva")
-        return {"erro": "Falha ao processar lembretes"}, 500
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if conexao is not None:
-            conexao.close()
 
 
 @app.before_request
