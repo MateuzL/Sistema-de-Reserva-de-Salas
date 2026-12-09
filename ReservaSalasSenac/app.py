@@ -469,45 +469,47 @@ def formatar_hora(valor):
 @login_obrigatorio
 def cancelar_reserva(id_reserva):
     id_usuario = session["id_usuario"]
-
     conexao = None
     cursor = None
-
     try:
         conexao = conectar_banco()
-        cursor = conexao.cursor()
-
+        conexao.start_transaction()
+        cursor = conexao.cursor(dictionary=True)
         cursor.execute("""
-                UPDATE reserva
-                SET status = 'Cancelada'
-                WHERE id_reserva = %s
-                    AND id_usuario = %s
-                    AND status = 'Confirmada'
-                    """, (id_reserva, id_usuario))
-        if cursor.rowcount == 0:
+            SELECT data_reserva, hora_inicio
+            FROM reserva
+            WHERE id_reserva = %s AND id_usuario = %s AND status = 'Confirmada'
+            FOR UPDATE
+        """, (id_reserva, id_usuario))
+        reserva = cursor.fetchone()
+        if reserva is None:
             conexao.rollback()
-
-            flash("Reserva não encontrada", "warning")
-
-            return redirect( url_for("minhas_reservas"))
-
+            flash("Reserva não encontrada.", "warning")
+            return redirect(url_for("minhas_reservas"))
+        hora_inicio = formatar_hora(reserva["hora_inicio"])
+        inicio_evento = datetime.combine(reserva["data_reserva"], datetime.strptime(hora_inicio, "%H:%M").time())
+        if inicio_evento <= datetime.now():
+            conexao.rollback()
+            flash("Não é possível cancelar uma reserva que já começou.", "warning")
+            return redirect(url_for("minhas_reservas"))
+        cursor.execute("""
+            UPDATE reserva SET status = 'Cancelada'
+            WHERE id_reserva = %s AND id_usuario = %s AND status = 'Confirmada'
+        """, (id_reserva, id_usuario))
         conexao.commit()
-
         flash("Reserva cancelada com sucesso!", "success")
-        return redirect( url_for("minhas_reservas"))
-
+        return redirect(url_for("minhas_reservas"))
     except Exception:
         if conexao is not None:
             conexao.rollback()
-            app.logger.exception("Erro ao cancelar a reserva")
-            flash("Não foi possivel cancelar a reserva", "danger")
-            return redirect( url_for("minhas_reservas"))
+        app.logger.exception("Erro ao cancelar a reserva")
+        flash("Não foi possível cancelar a reserva.", "danger")
+        return redirect(url_for("minhas_reservas"))
     finally:
         if cursor is not None:
             cursor.close()
         if conexao is not None:
             conexao.close()
-
 @app.route("/todas-reservas")
 @perfil_obrigatorio(SUPERUSUARIO, ADMINISTRATIVO)
 def todas_reservas():
