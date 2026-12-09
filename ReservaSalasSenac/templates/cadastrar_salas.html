@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block conteudo %}
+
+<div class="container mt-4">
+
+    <div class="card shadow-sm">
+
+        <div class="card-header bg-primary text-white">
+
+            <h4 class="mb-0">Nova Sala</h4>
+
+        </div>
+
+        <div class="card-body">
+
+            <form method="POST" action="{{ url_for('cadastrar_sala') }}">
+
+                {% if csrf_token is defined %}
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% endif %}
+
+                <div class="row">
+
+                    <div class="col-md-8 mb-3">
+
+                        <label for="nome" class="form-label">
+                            Nome da sala
+                        </label>
+
+                        <input type="text" name="nome" id="nome" class="form-control" maxlength="50"
+                            placeholder="Ex.: Laboratório 01" required>
+
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+
+                        <label for="capacidade" class="form-label">
+                            Capacidade
+                        </label>
+
+                        <input type="number" name="capacidade" id="capacidade" class="form-control" min="1" required>
+
+                    </div>
+
+                </div>
+
+                <div class="mb-3">
+
+                    <label for="tipo" class="form-label">
+                        Tipo de ambiente
+                    </label>
+
+                    <input type="text" name="tipo" id="tipo" class="form-control" maxlength="30"
+                        placeholder="Ex.: Laboratório" required>
+
+                </div>
+
+                <div class="mb-3">
+
+                    <label for="descricao" class="form-label">
+                        Descrição
+                    </label>
+
+                    <textarea name="descricao" id="descricao" class="form-control" maxlength="200" rows="4"></textarea>
+
+                </div>
+
+                <button type="submit" class="btn btn-success">
+
+                    Cadastrar sala
+
+                </button>
+
+                <a href="{{ url_for('gerenciar_salas') }}" class="btn btn-secondary">
+
+                    Voltar
+
+                </a>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

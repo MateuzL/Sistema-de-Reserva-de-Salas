@@ -1,0 +1,3 @@
+
+[tool.vercel]
+entrypoint = "ReservaSalasSenac.app:app"

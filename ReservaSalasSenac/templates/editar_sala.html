@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block conteudo %}
+
+<div class="container mt-4">
+
+    <div class="card shadow-sm">
+
+        <div class="card-header bg-warning">
+
+            <h4 class="mb-0">Editar Sala</h4>
+
+        </div>
+
+        <div class="card-body">
+
+            <form method="POST" action="{{ url_for('editar_sala',
+                          id_sala=sala.id_sala) }}">
+
+                {% if csrf_token is defined %}
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% endif %}
+
+                <div class="row">
+
+                    <div class="col-md-8 mb-3">
+
+                        <label for="nome" class="form-label">
+                            Nome
+                        </label>
+
+                        <input type="text" name="nome" id="nome" class="form-control" value="{{ sala.nome }}"
+                            maxlength="50" required>
+
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+
+                        <label for="capacidade" class="form-label">
+                            Capacidade
+                        </label>
+
+                        <input type="number" name="capacidade" id="capacidade" class="form-control"
+                            value="{{ sala.capacidade }}" min="1" required>
+
+                    </div>
+
+                </div>
+
+                <div class="mb-3">
+
+                    <label for="tipo" class="form-label">
+                        Tipo
+                    </label>
+
+                    <input type="text" name="tipo" id="tipo" class="form-control" value="{{ sala.tipo }}" maxlength="30"
+                        required>
+
+                </div>
+
+                <div class="mb-3">
+
+                    <label for="descricao" class="form-label">
+                        Descrição
+                    </label>
+
+                    <textarea name="descricao" id="descricao" class="form-control" maxlength="200"
+                        rows="4">{{ sala.descricao or '' }}</textarea>
+
+                </div>
+
+                <button type="submit" class="btn btn-success">
+
+                    Salvar alterações
+
+                </button>
+
+                <a href="{{ url_for('gerenciar_salas') }}" class="btn btn-secondary">
+
+                    Cancelar
+
+                </a>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}
