@@ -27,11 +27,9 @@
     <aside class="sidebar" id="sidebar">
 
         <div class="sidebar-brand">
-
-            <h2>SENAC <span>Reserva</span></h2>
-
+            <img src="{{ url_for('static', filename='img/logo2.PNG') }}"
+                 alt="SENAC Reserva" class="logo-menu">
             <small>GESTÃO DE AMBIENTES</small>
-
         </div>
 
         <nav class="sidebar-menu" aria-label="Menu principal">
@@ -128,8 +126,7 @@
             <div class="manu-titulo">
                 Ajuda
             </div>
-            <a href="{{ url_for('suporte') }}" 
-                class="sidebar-link
+            <a href="{{ url_for('suporte') }}" class="sidebar-link
                 {{ 'active' if request.endpoint == 'suporte' else '' }}">
                 <i class="bi bi-headset"></i>
                 Suporte Técnico
@@ -274,18 +271,14 @@
     <script src="{{ url_for('static', filename='js/main.js') }}">
     </script>
 
-    <a href="{{ url_for('suporte') }}"
-   class="suporte-flutuante"
-   title="Central de Suporte"
-   aria-label="Acessar suporte técnico">
+    <a href="{{ url_for('suporte') }}" class="suporte-flutuante" title="Central de Suporte"
+        aria-label="Acessar suporte técnico">
 
-    <i class="bi bi-headset"></i>
+        <i class="bi bi-headset"></i>
 
-    <span>Precisa de ajuda?</span>
+        <span>Precisa de ajuda?</span>
 
     </a>
-
-
 </body>
 
 </html>
