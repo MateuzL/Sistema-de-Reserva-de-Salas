@@ -9,6 +9,39 @@
     <p class="text-muted">
         Consulta Administrativa de Agendamentos.
     </p>
+    <form method="GET" class="card card-body shadow-sm mb-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label for="responsavel" class="form-label">Responsável</label>
+                <input type="text" id="responsavel" name="responsavel" class="form-control" value="{{ filtros.responsavel }}" placeholder="Nome do responsável">
+            </div>
+            <div class="col-md-3">
+                <label for="sala" class="form-label">Sala</label>
+                <select id="sala" name="sala" class="form-select">
+                    <option value="">Todas as salas</option>
+                    {% for sala in salas %}
+                    <option value="{{ sala.id_sala }}" {% if filtros.sala|string == sala.id_sala|string %}selected{% endif %}>{{ sala.nome }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label for="data" class="form-label">Data</label>
+                <input type="date" id="data" name="data" class="form-control" value="{{ filtros.data }}">
+            </div>
+            <div class="col-md-2">
+                <label for="status" class="form-label">Status</label>
+                <select id="status" name="status" class="form-select">
+                    <option value="">Todos</option>
+                    <option value="Confirmada" {% if filtros.status == "Confirmada" %}selected{% endif %}>Confirmada</option>
+                    <option value="Cancelada" {% if filtros.status == "Cancelada" %}selected{% endif %}>Cancelada</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Filtrar</button>
+                <a href="{{ url_for('todas_reservas') }}" class="btn btn-outline-secondary">Limpar</a>
+            </div>
+        </div>
+    </form>
 
     {% if reservas %}
     <div class="card shadow-sm">
