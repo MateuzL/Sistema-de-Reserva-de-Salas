@@ -1,7 +1,0 @@
-LOGOTIPOS DO SENAC RESERVA
-
-Coloque nesta pasta as duas imagens fornecidas pelo usuário, usando estes nomes:
-- logo-login.png: logotipo maior exibido na tela inicial de login.
-- logo-menu.png: logotipo menor exibido no canto superior esquerdo do menu lateral.
-
-Os arquivos de imagem ainda precisam ser adicionados. Se as imagens estiverem em JPG, ajuste a extensão no nome do arquivo e no caminho correspondente dos templates.
