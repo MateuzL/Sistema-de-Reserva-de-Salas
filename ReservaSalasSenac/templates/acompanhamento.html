@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="tracking-page">
+  <div class="tracking-banner">
+    <div><span class="tracking-eyebrow">SENAC RESERVA</span><h1>Painel de Gestão</h1><p>Acompanhamento dos ambientes da unidade</p></div>
+    <div class="tracking-updated"><i class="bi bi-clock-history"></i> Atualizado {{ atualizado }}</div>
+  </div>
+  <div class="tracking-metrics">
+    <article class="tracking-metric"><div class="metric-label">Salas ativas <i class="bi bi-door-open"></i></div><strong>{{ '%02d'|format(salas_ativas) }}</strong></article>
+    <article class="tracking-metric"><div class="metric-label">Reservas hoje <i class="bi bi-calendar-event"></i></div><strong>{{ reservas_hoje }}</strong></article>
+    <article class="tracking-metric metric-green"><div class="metric-label">Salas livres agora <i class="bi bi-check-circle"></i></div><strong>{{ '%02d'|format(salas_livres) }}</strong></article>
+    <article class="tracking-metric metric-orange"><div class="metric-label">Usuários ativos <i class="bi bi-people"></i></div><strong>{{ usuarios_ativos }}</strong></article>
+  </div>
+  <section class="tracking-panel">
+    <h2>Reservas por ambiente</h2>
+    {% if reservas_por_sala %}
+      <div class="tracking-bars">
+      {% for item in reservas_por_sala %}
+        <div class="tracking-bar-row"><span class="tracking-room-name">{{ item.nome }}</span><div class="tracking-bar-track"><div class="tracking-bar-fill" style="width: {{ item.percentual }}%"></div></div><b>{{ item.total }}</b></div>
+      {% endfor %}
+      </div>
+      <small class="tracking-note">Total de reservas confirmadas registradas por ambiente.</small>
+    {% else %}<p class="text-muted mb-0">Ainda não há ambientes ativos para exibir.</p>{% endif %}
+  </section>
+  <section class="tracking-panel">
+    <div class="tracking-panel-heading"><h2>Disponibilidade neste momento</h2><div class="tracking-legend"><span><i class="legend-dot occupied"></i>Ocupada</span><span><i class="legend-dot available"></i>Disponível</span></div></div>
+    {% if ambientes %}<div class="tracking-availability">
+      {% for sala in ambientes %}<div class="tracking-availability-row"><span><i class="bi bi-door-closed"></i>{{ sala.nome }}</span>{% if sala.ocupada %}<span class="tracking-status occupied-status">Ocupada</span>{% else %}<span class="tracking-status available-status">Disponível</span>{% endif %}</div>{% endfor %}
+    </div>{% else %}<p class="text-muted mb-0">Nenhuma sala ativa cadastrada.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

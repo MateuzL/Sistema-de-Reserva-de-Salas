@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block conteudo %}
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <div class="user-avatar" style="width: 58px; height: 58px; font-size: 22px;">
+                            {{ usuario.nome[:1] | upper }}
+                        </div>
+                        <div>
+                            <h2 class="mb-1">Meu Perfil</h2>
+                            <p class="text-muted mb-0">Consulte e atualize seus dados.</p>
+                        </div>
+                    </div>
+                    <hr>
+                    <form method="POST" action="{{ url_for('perfil') }}">
+                        {% if csrf_token is defined %}
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        {% endif %}
+
+                        <div class="mb-3">
+                            <label for="id_usuario" class="form-label">Código do usuário</label>
+                            <input type="text" id="id_usuario" class="form-control"
+                                   value="{{ usuario.id_usuario }}" disabled>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="nome" class="form-label">Nome</label>
+                            <input type="text" id="nome" name="nome" class="form-control"
+                                   value="{{ usuario.nome }}" maxlength="100" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="email" class="form-label">E-mail</label>
+                            <input type="email" id="email" name="email" class="form-control"
+                                   value="{{ usuario.email }}" maxlength="128" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Perfil de acesso</label>
+                            <input type="text" class="form-control"
+                                   value="{{ usuario.nome_perfil }}" disabled>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle me-1"></i> Salvar alterações
+                        </button>
+                        <a href="{{ url_for('alterar_senha') }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-lock me-1"></i> Alterar senha
+                        </a>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

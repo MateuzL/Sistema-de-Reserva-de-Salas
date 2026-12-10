@@ -1,0 +1,116 @@
+{# Seletor de sala, calendário (FullCalendar) e horários. Usado em reservar.html e editar_reserva.html.
+   Variáveis: salas, hoje, limite e, na edição, reserva. #}
+<div id="reserva-app" class="reserva-app"
+     data-hoje="{{ hoje }}"
+     data-limite="{{ limite }}"
+     data-url-dias="{{ url_for('api_disponibilidade_dias') }}"
+     data-url-dia="{{ url_for('api_disponibilidade_dia') }}"
+     data-ignorar="{{ reserva.id_reserva if reserva else '' }}"
+     data-data="{{ reserva.data_reserva if reserva else '' }}"
+     data-inicio="{{ reserva.hora_inicio if reserva else '' }}"
+     data-fim="{{ reserva.hora_fim if reserva else '' }}">
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <label for="id_sala" class="form-label fw-semibold">Sala</label>
+                    <select name="id_sala" id="id_sala" class="form-select mb-3" required>
+                        <option value="">Escolha uma sala</option>
+                        {% for sala in salas %}
+                        <option value="{{ sala.id_sala }}"
+                            {% if reserva and sala.id_sala == reserva.id_sala %}selected{% endif %}>
+                            {{ sala.nome }}
+                        </option>
+                        {% endfor %}
+                    </select>
+
+                    <div class="alert alert-info py-2 small mb-3">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Reservas podem ser feitas com até um mês de antecedência
+                        (até <strong>{{ limite[8:10] }}/{{ limite[5:7] }}/{{ limite[0:4] }}</strong>).
+                    </div>
+
+                    <div id="calendario"></div>
+
+                    <div class="res-legenda mt-3">
+                        <span><i class="res-cor res-cor-lotado"></i> Dia totalmente ocupado</span>
+                        <span><i class="res-cor res-cor-sel"></i> Data selecionada</span>
+                        <span><i class="res-cor res-cor-fora"></i> Fora do período permitido</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <input type="hidden" name="data_reserva" id="data_reserva">
+
+                    <h5 id="res-titulo-dia" class="mb-1">Escolha uma sala e uma data</h5>
+                    <p id="res-aviso" class="text-muted small mb-3">
+                        Selecione a sala e clique em um dia do calendário para ver os horários.
+                    </p>
+
+                    <div id="res-linha-wrap" class="d-none mb-3">
+                        <div class="res-linha" id="res-linha"></div>
+                        <div class="res-ticks" id="res-ticks"></div>
+                        <div class="res-legenda mt-2 small">
+                            <span><i class="res-cor res-cor-ocup"></i> Reservado</span>
+                            <span><i class="res-cor res-cor-livre"></i> Livre</span>
+                            <span><i class="res-cor res-cor-escolha"></i> Sua escolha</span>
+                        </div>
+                    </div>
+
+                    <div id="res-listas" class="d-none">
+                        <div class="mb-2">
+                            <div class="small fw-semibold mb-1">Períodos já reservados</div>
+                            <div id="res-ocupados" class="res-chips"></div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="small fw-semibold mb-1">Intervalos livres <span class="text-muted fw-normal">(clique para preencher)</span></div>
+                            <div id="res-livres" class="res-chips"></div>
+                        </div>
+                    </div>
+
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label for="hora_inicio" class="form-label">Hora de início</label>
+                            <input type="time" id="hora_inicio" name="hora_inicio" class="form-control"
+                                   disabled required>
+                        </div>
+                        <div class="col-6">
+                            <label for="hora_fim_visivel" class="form-label">Hora de término</label>
+                            <input type="time" id="hora_fim_visivel" class="form-control" disabled>
+                            <input type="hidden" name="hora_fim" id="hora_fim">
+                        </div>
+                    </div>
+                    <div class="form-check mt-2 mb-2">
+                        <input class="form-check-input" type="checkbox" id="ate_meia_noite" disabled>
+                        <label class="form-check-label small" for="ate_meia_noite">
+                            Terminar à meia-noite (24:00)
+                        </label>
+                    </div>
+                    <div id="res-erro" class="small text-danger mb-2 d-none"></div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="finalidade">Finalidade da reserva</label>
+                        <textarea name="finalidade" id="finalidade" class="form-control" rows="3"
+                                  maxlength="200" required>{{ reserva.finalidade|trim if reserva else '' }}</textarea>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" id="res-enviar" class="btn btn-success" disabled>
+                            {{ botao or 'Confirmar reserva' }}
+                        </button>
+                        <a href="{{ voltar }}" class="btn btn-outline-secondary">Voltar</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales/pt-br.global.min.js"></script>
+<script src="{{ url_for('static', filename='js/calendario_reserva.js') }}"></script>

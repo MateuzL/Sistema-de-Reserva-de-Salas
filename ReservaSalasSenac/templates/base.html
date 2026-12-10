@@ -27,11 +27,9 @@
     <aside class="sidebar" id="sidebar">
 
         <div class="sidebar-brand">
-
-            <img src="{{ url_for('static', filename='img/logo2.png') }}" alt="SENAC Reserva" class="logo-menu">
-
+            <img src="{{ url_for('static', filename='img/logo2.png') }}"
+                 alt="SENAC Reserva" class="logo-menu">
             <small>GESTÃO DE AMBIENTES</small>
-
         </div>
 
         <nav class="sidebar-menu" aria-label="Menu principal">
@@ -99,6 +97,13 @@
 
             {% if session.get('id_perfil') == 1 %}
 
+            <div class="menu-titulo">Gestão</div>
+            <a href="{{ url_for('acompanhamento') }}" class="sidebar-link
+               {{ 'active' if request.endpoint == 'acompanhamento' else '' }}">
+                <i class="bi bi-speedometer2"></i>
+                Acompanhamento
+            </a>
+
             <div class="menu-titulo">
                 Gerenciamento
             </div>
@@ -128,13 +133,15 @@
             <div class="manu-titulo">
                 Ajuda
             </div>
-            <a href="{{ url_for('suporte') }}" 
-                class="sidebar-link
+            <a href="{{ url_for('suporte') }}" class="sidebar-link
                 {{ 'active' if request.endpoint == 'suporte' else '' }}">
                 <i class="bi bi-headset"></i>
                 Suporte Técnico
             </a>
-        </nav>
+        <div class="menu-titulo">Minha Conta</div>
+            <a href="{{ url_for('perfil') }}" class="sidebar-link"><i class="bi bi-person-circle"></i> Meu Perfil</a>
+            <a href="{{ url_for('alterar_senha') }}" class="sidebar-link"><i class="bi bi-key"></i> Alterar Senha</a>
+</nav>
 
         <div class="sidebar-footer">
 
@@ -274,18 +281,14 @@
     <script src="{{ url_for('static', filename='js/main.js') }}">
     </script>
 
-    <a href="{{ url_for('suporte') }}"
-   class="suporte-flutuante"
-   title="Central de Suporte"
-   aria-label="Acessar suporte técnico">
+    <a href="{{ url_for('suporte') }}" class="suporte-flutuante" title="Central de Suporte"
+        aria-label="Acessar suporte técnico">
 
-    <i class="bi bi-headset"></i>
+        <i class="bi bi-headset"></i>
 
-    <span>Precisa de ajuda?</span>
+        <span>Precisa de ajuda?</span>
 
     </a>
-
-
 </body>
 
 </html>

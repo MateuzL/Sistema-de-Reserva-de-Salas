@@ -8,9 +8,12 @@
 
         <h2>Gerenciamento de Usuários</h2>
 
-        <a href="{{ url_for('cadastrar_usuario') }}" class="btn btn-primary">
-            + Novo Usuário
-        </a>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ url_for('relatorio_gerencial', tipo='usuarios') }}" class="btn btn-danger">
+                <i class="bi bi-file-earmark-pdf"></i> Exportar PDF
+            </a>
+            <a href="{{ url_for('cadastrar_usuario') }}" class="btn btn-primary">+ Novo Usuário</a>
+        </div>
 
     </div>
 
