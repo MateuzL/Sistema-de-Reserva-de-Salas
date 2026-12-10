@@ -17,11 +17,12 @@
 
         </div>
 
-        <a href="{{ url_for('cadastrar_sala') }}" class="btn btn-primary">
-
-            + Nova Sala
-
-        </a>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ url_for('relatorio_gerencial', tipo='salas') }}" class="btn btn-danger">
+                <i class="bi bi-file-earmark-pdf"></i> Exportar PDF
+            </a>
+            <a href="{{ url_for('cadastrar_sala') }}" class="btn btn-primary">+ Nova Sala</a>
+        </div>
 
     </div>
 

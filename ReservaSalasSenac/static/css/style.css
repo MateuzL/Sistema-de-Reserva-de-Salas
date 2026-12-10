@@ -8,7 +8,7 @@
     --texto-secundario: #64748B;
     --borda: #E2E8F0;
     --largura-sidebar: 260px;
-    --sombra: 0 4px 16px rgba(0, 43, 85, 0.06);
+     --sombra: 0 4px 16px rgba(0, 43, 85, 0.06);
 }
 * {
     box-sizing: border-box;
@@ -41,10 +41,7 @@ a{
 }
 
 .sidebar-brand {
-    padding: 20px 18px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    padding: 28px 24px;
     border-bottom: 1px solid rgba(255,255,255,0.1);
 }
 
@@ -63,6 +60,7 @@ a{
     color: #B5CBE1;
     font-size: 11px;
     letter-spacing: 2px;
+    margin-top: 0;
 }
 
 .sidebar-menu {
@@ -470,7 +468,6 @@ body.sidebar-collapsed .main-wrapper {
 }
 
 
-
 /* ======================================
    CENTRAL DE SUPORTE
 ====================================== */
@@ -562,12 +559,89 @@ body.sidebar-collapsed .main-wrapper {
 
 }
 
-/* LOGO DO MENU LATERAL */
+/* Logotipos institucionais */
+/* 1. Ajuste o padding da caixa da marca (especialmente o valor de baixo) */
+.sidebar-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0px;
+    padding: 15px 24px 0px 24px; /* Cima: 15px, Direita: 24px, Baixo: 0px, Esquerda: 24px */
+}
+
+/* 2. Ajuste o posicionamento da logo e do texto para não sobrar espaço vazio */
 .logo-menu {
     display: block;
-    width: 100%;
-    max-width: 210px;
-    max-height: 90px;
+    width: auto;
+    max-width: 280px;
+    max-height: 110px;
     object-fit: contain;
-    margin: 0 auto 8px;
+    margin-top: -10px; /* Usar margin negativa puxa a linha junto, diferente do transform */
 }
+
+.sidebar-brand small {
+    position: relative;
+    top: -15px;
+    left: 15px;
+    margin-bottom: -5px; /* Puxa a borda inferior mais para perto do texto */
+}
+
+/* 3. Diminua o espaço superior do menu para a palavra "PRINCIPAL" não ficar longe da linha */
+.sidebar-menu {
+    flex: 1;
+    padding: 10px 12px 20px 12px; /* Reduzi o padding de cima de 20px para 10px */
+}
+
+/* Painel de acompanhamento exclusivo do Super Usuário */
+.tracking-page{display:grid;gap:22px}
+.tracking-banner{background:linear-gradient(120deg,#004587);color:#fff;border-radius:18px;padding:25px 30px;display:flex;justify-content:space-between;align-items:center;gap:20px;box-shadow:0 8px 24px rgba(35,31,95,.12)}
+.tracking-banner h1{font-size:clamp(1.45rem,2.5vw,2rem);font-weight:750;margin:5px 0}
+.tracking-banner p{margin:0;color:#e5e4f7}
+.tracking-eyebrow{font-size:.75rem;letter-spacing:.14em;font-weight:700;color:#c7c4ff}
+.tracking-updated{font-size:.82rem;color:#e5e4f7;white-space:nowrap}
+.tracking-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.tracking-metric,.tracking-panel{background:#fff;border:1px solid #e8eaf1;border-radius:16px;padding:22px;box-shadow:0 4px 16px rgba(30,40,70,.04)}
+.metric-label{display:flex;justify-content:space-between;align-items:center;color:#626b7c;font-weight:650;margin-bottom:12px}.metric-label i{font-size:1.1rem;color:#004587}
+.tracking-metric strong{font-size:2.25rem;line-height:1;color:#004587}.metric-green strong,.metric-green .metric-label i{color:#17866c}.metric-orange strong,.metric-orange .metric-label i{color:#b46a34}
+.tracking-panel h2{font-size:1.15rem;font-weight:750;color:#252b3b;margin:0 0 20px}
+.tracking-bars{display:grid;gap:14px}.tracking-bar-row{display:grid;grid-template-columns:minmax(100px,180px) 1fr 35px;gap:12px;align-items:center}.tracking-room-name{font-size:.9rem;color:#626b7c;overflow-wrap:anywhere}.tracking-bar-track{height:14px;background:#edf0f7;border-radius:999px;overflow:hidden}.tracking-bar-fill{height:100%;background:linear-gradient(90deg,#004587,#625bb9);border-radius:999px;min-width:2px}.tracking-bar-row b{text-align:right;color:#454b5b;font-size:.88rem}.tracking-note{display:block;margin-top:16px;color:#8a91a0}.tracking-panel-heading{display:flex;justify-content:space-between;gap:15px;align-items:center;flex-wrap:wrap}.tracking-panel-heading h2{margin-bottom:0}.tracking-legend{display:flex;gap:15px;font-size:.8rem;color:#707887}.tracking-legend span{display:flex;align-items:center;gap:6px}.legend-dot{width:9px;height:9px;border-radius:50%;display:inline-block}.legend-dot.occupied{background:#c75d73}.legend-dot.available{background:#2d9b79}.tracking-availability{margin-top:18px;display:grid;gap:5px}.tracking-availability-row{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:12px 4px;border-bottom:1px solid #f0f1f5}.tracking-availability-row:last-child{border-bottom:0}.tracking-availability-row>span:first-child{display:flex;gap:10px;align-items:center;font-weight:650;color:#4e5667}.tracking-availability-row i{color:#45418d}.tracking-status{border-radius:999px;padding:6px 13px;font-size:.78rem;font-weight:700}.occupied-status{background:#fff0f2;color:#b44c64}.available-status{background:#e9f8f1;color:#218260}
+@media(min-width:992px){.tracking-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){.tracking-banner{padding:20px;align-items:flex-start;flex-direction:column}.tracking-metric,.tracking-panel{padding:17px}.tracking-bar-row{grid-template-columns:95px 1fr 25px;gap:8px}.tracking-room-name{font-size:.78rem}.tracking-panel-heading{align-items:flex-start;flex-direction:column}}
+
+/* ===== Calendário de reservas (FullCalendar) ===== */
+.reserva-app #calendario { --fc-today-bg-color: transparent; --fc-border-color: #dee2e6; }
+.reserva-app .fc .fc-toolbar-title { font-size: 1.15rem; text-transform: lowercase; }
+.reserva-app .fc .fc-toolbar-title::first-letter { text-transform: uppercase; }
+.reserva-app .fc .fc-daygrid-day { cursor: pointer; }
+.reserva-app .fc .fc-day-disabled { background: #e9ecef; cursor: not-allowed; color: #adb5bd; }
+.reserva-app .fc .fc-day-today .fc-daygrid-day-number { font-weight: 700; text-decoration: underline; }
+.reserva-app .fc .fc-daygrid-day.dia-lotado { background: #f8d7da; }
+.reserva-app .fc .fc-daygrid-day.dia-lotado .fc-daygrid-day-number { color: #842029; font-weight: 700; }
+.reserva-app .fc .fc-daygrid-day.dia-selecionado { background: #cfe2ff; box-shadow: inset 0 0 0 2px #0d6efd; }
+.reserva-app .fc .fc-daygrid-day.dia-selecionado.dia-lotado { background: #f8d7da; }
+
+.res-legenda { display: flex; flex-wrap: wrap; gap: .5rem 1rem; font-size: .85rem; }
+.res-cor { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; border: 1px solid rgba(0,0,0,.15); }
+.res-cor-lotado { background: #f8d7da; }
+.res-cor-sel { background: #cfe2ff; border-color: #0d6efd; }
+.res-cor-fora { background: #e9ecef; }
+.res-cor-ocup { background: #dc3545; }
+.res-cor-livre { background: #e9f7ef; }
+.res-cor-escolha { background: #0d6efd; }
+
+.res-linha { position: relative; height: 34px; background: #e9f7ef; border: 1px solid #ced4da; border-radius: 6px; overflow: hidden; }
+.res-bloco { position: absolute; top: 0; bottom: 0; }
+.res-bloco.ocupado { background: #dc3545; opacity: .85; }
+.res-bloco.passado { background: repeating-linear-gradient(45deg, #ced4da, #ced4da 4px, #e9ecef 4px, #e9ecef 8px); }
+.res-bloco.escolha { background: #0d6efd; opacity: .8; top: 6px; bottom: 6px; border-radius: 4px; }
+.res-ticks { position: relative; height: 18px; font-size: .72rem; color: #6c757d; }
+.res-ticks span { position: absolute; transform: translateX(-50%); }
+.res-ticks span:first-child { transform: none; }
+.res-ticks span:last-child { transform: translateX(-100%); }
+
+.res-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.res-chip { font-size: .8rem; padding: .15rem .55rem; border-radius: 999px; border: 1px solid transparent; background: none; }
+.res-chip.ocupado { background: #f8d7da; color: #842029; border-color: #f1aeb5; }
+.res-chip.livre { background: #d1e7dd; color: #0f5132; border-color: #a3cfbb; cursor: pointer; }
+.res-chip.livre:hover { background: #badbcc; }
+.res-chip.vazio { background: #f1f3f5; color: #6c757d; }
