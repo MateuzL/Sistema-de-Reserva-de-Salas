@@ -71,7 +71,7 @@ def conectar_banco():
         user=os.getenv("DB_USER"),
         password=os.getenv("DB_PASSWORD"),
         database=os.getenv("DB_NAME"),
-        port=int(os.getenv("DB_PORT", "3307")),
+        port=int(os.getenv("DB_PORT", "3306")),
     )
 
 MINUTOS_DIA = 24 * 60
@@ -2121,7 +2121,7 @@ def suporte():
             "nome": "Leonardo Almeida Cruz",
             "cargo": "Suporte Operacional",
             "descricao": "Responsável pelo gerenciamento de usuario.",
-            "foto": "suporte2.jpg",
+            "foto": "leleo.jpeg",
             "telefone": "(67) 98448-0429",
             "whatsapp": "+55 67 98448-0429",
             "email": "leonardoalmeidac29@gmail.com",
@@ -2184,7 +2184,7 @@ def suporte():
             "nome": "Felipe",
             "cargo": "Responsável pelos indicadores e relatorios.",
             "descricao": "Responsável pelos indicadores e relatorios.",
-            "foto": "fts/perfil 1.jpeg",
+            "foto": "felipe.jpeg",
             "telefone": "(67) 98118-3553",
             "whatsapp": "+55 (67) 98118-3553",
             "email": "felipe18655636@aluno.ms.senac.br",
@@ -2276,7 +2276,7 @@ def enviar_lembretes_reserva():
                 continue
 
             sucesso = enviar_notificacao_reserva(
-                id_reserva, "Lembrete: reserva amanhã",
+                id_reserva, "Lembrete: Reserva amanhã",
                 "Este é um lembrete de que você tem uma reserva confirmada em aproximadamente 24 horas."
             )
             if sucesso:
