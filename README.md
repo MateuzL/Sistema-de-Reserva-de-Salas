@@ -1,6 +1,6 @@
 # Sistema de Reserva de Salas — Senac
 
-Sistema web de reserva de salas desenvolvido por [Mateus Leite](https://github.com/MateuzL) durante o curso **Técnico em Desenvolvimento de Sistemas do Senac**, para organizar a ocupação de salas e reduzir conflitos de horário.
+Sistema web de reserva de salas desenvolvido durante o curso **Técnico em Desenvolvimento de Sistemas do Senac**, para organizar a ocupação de salas e reduzir conflitos de horário.
 
 ## Sobre o projeto
 
